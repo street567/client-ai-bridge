@@ -8,7 +8,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
   readWorkspaceContract, newerContractMessage, addWorkspace, removeWorkspace, indexRoot, rootStatuses, DEFAULT_INDEX_DEPTH, resolveCloudWorkspace, PROVIDER_LABEL, type CloudProvider, workspaceStatuses, currentLock, setLock, forceWarning, listWorkspaceProjects, resolveProject, workspaces,
-  addProgress, addReply, addComment, authorAllowWarning, agentName, allowedAuthors, isAuthorAllowed, COMMENT_STATUSES, extractFrame, getThread, getVersion, initProject,
+  addProgress, addReply, addComment, authorAllowWarning, agentName, allowedAuthors, isAuthorAllowed, COMMENT_STATUSES, extractFrame, getThread, getVersion, proposeProject, settleProposals, pendingProposals, recentDecided,
   formatRegions, regionLegend, listComments, listProjects, listReplies, listRequests, listVersions, PROGRESS_STATES,
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
@@ -26,7 +26,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   workspaces remove <name>                    설정에서만 제거 (파일은 지우지 않음)
   index <root> [--depth N] [--fix] [--json]   루트 아래 워크스페이스를 찾아 <root>/.clipment/index.json 갱신 (기본 깊이 4).
                                               --fix: workspace.json 없는 워크스페이스에 생성. 폴더를 옮기거나 지우지 않음
-  init <project> [--title T]
+  init <project> [--title T] [--note N]       새 프로젝트 "제안"만 씀 (폴더를 만들지 않음) — 아이폰 앱에서 승인해야 만들어짐 (SPEC §17)
+  proposals [--json]                          대기 중 제안 + 승인된 결정 실행(프로젝트 생성) + 최근 결과
   projects [--json]
   prefs <project|워크스페이스> [--json]        작업 지침 보기 (프로젝트면 프로젝트+워크스페이스, SPEC §11)
   prefs init <워크스페이스>|--all              워크스페이스 지침 초안 생성 (이미 있으면 그대로 둠)
@@ -154,10 +155,21 @@ async function main() {
       return
     }
     case 'init': {
-      const proj = await initProject(need(p[0], 'project'), o.title)
-      const r = resolveProject(p[0]!)
-      return o.json ? json({ ...proj, workspace: r.workspace.name, ref: `${r.workspace.name}/${proj.id}` })
-        : console.log(`프로젝트 준비됨: ${r.workspace.name}/${proj.id} (${proj.title}) — ${r.workspace.path}`)
+      // 프로젝트 폴더를 만들지 않는다: 제안만 쓰고, 아이폰에서 승인하면 맥(데몬/다음 호출)이 만든다
+      const r = await proposeProject(need(p[0], 'project'), { title: o.title, note: o.note })
+      if (o.json) return json(r)
+      return void console.log(r.status === 'exists' ? r.message : `제안됨(승인 대기): ${r.ref} — 제안 id ${r.id}\n${r.message}`)
+    }
+    case 'proposals': {
+      const settled = await settleProposals()
+      const pending = (await pendingProposals()).map(e => ({ id: e.proposal.id, ref: `${e.workspace.name}/${e.proposal.project}`, title: e.proposal.title, by: e.proposal.by, created: e.proposal.created }))
+      const recent = await recentDecided()
+      if (o.json) return json({ settled, pending, recent })
+      for (const s of settled) console.log(`처리: ${s.project} → ${s.result}${s.workspace ? ` (${s.workspace})` : ''}${s.message ? ` — ${s.message}` : ''}`)
+      for (const x of pending) console.log(`승인 대기\t${x.ref}\t${x.title}\t${x.by.agent}@${x.by.machine}\t${x.id}`)
+      for (const x of recent) console.log(`최근 결과\t${x.project}\t${x.result}\t${x.next}`)
+      if (!settled.length && !pending.length && !recent.length) console.log('제안 없음')
+      return
     }
     case 'prefs': {
       if (p[0] === 'init') {

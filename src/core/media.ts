@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { versionDir, versionLabel, projectDir, safeJoin, resolveProject, ValidationError } from './paths.ts'
 import { isPlaceholder, materialize } from './fsutil.ts'
-import { assertUnlocked, getVersion, nextVersionNumber, previewPath, requireProject } from './store.ts'
+import { assertUnlocked, getVersion, nextVersionNumber, previewPath } from './store.ts'
+import { requireProjectForPublish } from './proposals.ts'
 import { assertWorkspaceWritable } from './contract.ts'
 import { writeUploadDesignation } from './upload.ts'
 import { agentName } from './wait.ts'
@@ -128,7 +129,7 @@ function assertQ(v: unknown): Quality {
 }
 
 export async function publishVersion(slug: string, video: string, opts: PublishOptions = {}): Promise<VersionMeta> {
-  await requireProject(slug)
+  await requireProjectForPublish(slug) // 없거나 승인 대기면 오류 — 게시는 프로젝트를 만들지 않는다 (SPEC §17)
   await assertWorkspaceWritable(resolveProject(slug).workspace.path)
   if (!opts.force) await assertUnlocked(slug)
   if (!existsSync(video)) throw new ValidationError(`영상 파일 없음: ${video}`)

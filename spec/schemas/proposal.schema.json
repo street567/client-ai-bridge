@@ -1,0 +1,13 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": ".clipment/proposals/<id>.json", "type": "object",
+  "required": ["schema", "id", "kind", "workspace", "project", "title", "by", "created"],
+  "properties": {
+    "schema": {"type":"integer"},
+    "id": {"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "kind": {"type":"string","enum":["create_project"]},
+    "workspace": {"type":"string","minLength":1,"maxLength":64,"pattern":"^[^/\\\\.\\u0000][^/\\\\\\u0000]*$","description":"mac-side registered workspace name the AI asked for (informational; the folder holding the file is authoritative)"},
+    "project": {"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "title": {"type":"string","minLength":1,"maxLength":200},
+    "by": {"type":"object","required":["agent","machine"],"properties":{"agent":{"type":"string","minLength":1},"machine":{"type":"string","minLength":1},"session":{"type":"string"}},"additionalProperties":true},
+    "created": {"type":"string"},
+    "note": {"type":"string","maxLength":1000}
+  }, "additionalProperties": true }

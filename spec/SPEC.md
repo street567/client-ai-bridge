@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.12.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.13.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -40,6 +40,7 @@ ClipReview/
     script/script.json             # 선택 · 작업 대본 (§14, 고쳐 쓰는 예외)
     script/mine/<lineId>.m4a       # 선택 · 내 녹음 (§14, 앱이 씀)
     script/ai/<lineId>.m4a         # 선택 · AI 음성 (§14, 맥이 씀)
+    # (워크스페이스 루트) .clipment/proposals/<id>[.decision|.handled].json  # 선택 · 새 프로젝트 제안·결정·처리 (§17, 모두 불변)
 ```
 
 **규칙: 모든 파일은 한 번 쓰고 다시 고치지 않는다(불변).** (예외: §9 인덱스, §11 작업 지침, §12 업로드용 버전 지정, §13 작업용 화질 — 프로젝트 `quality.json` 과 `workspace.json` 의 `previewQuality`, §14 대본 `script/script.json` 과 음성 파일, §16 업로드 글) 상태 변화는 새 파일(답글·이벤트)로 표현한다.
@@ -334,3 +335,32 @@ versions/vNNN/script.json              # 게시 시점의 대본 스냅샷 (읽�
 - **전체 복사**(앱) = `title`, 빈 줄, `body`, 빈 줄, `#tag #tag` (빈 항목과 그 빈 줄은 뺀다. `extras` 는 넣지 않고 항목마다 따로 복사한다. 해시태그 안의 공백은 뺀다). `scenes` 는 따로 복사하며 한 줄에 `m:ss 글`(1시간 이상은 `h:mm:ss`) 형식이다.
 - 잠긴 프로젝트(§8): 앱은 읽기·복사만, 맥은 `--force` 없이 거부하고 `write_post` 를 가져가지 않는다.
 - **호환**: 1.11 이하는 `posts/` 와 `write_post` 를 모르고 무시한다.
+
+## 17. 새 프로젝트 제안 (AI 는 제안만, 만들지는 폰이 승인한 뒤에)
+
+AI 세션이 "이 워크스페이스에 새 프로젝트를 만들자"고 짐작으로 잘못된 곳에 만드는 일을 구조로 막는다. **새 프로젝트는 제안(proposal)이고, 사람이 아이폰에서 승인해야 맥이 폴더를 만든다.** 결정은 앱이 하고 AI 는 실행만 한다.
+
+```
+<워크스페이스>/.clipment/proposals/<id>.json            # 제안 (맥/AI 만 씀, 불변)
+<워크스페이스>/.clipment/proposals/<id>.decision.json   # 결정 (앱만 씀, 불변)
+<워크스페이스>/.clipment/proposals/<id>.handled.json    # 처리 결과 (맥만 씀, 불변)
+```
+
+- 세 파일 모두 **한 번 쓰고 고치지 않는다**(§1 불변 규칙, 예외 없음 → 한 파일에 쓰는 쪽은 하나뿐이라 충돌이 없다). `<id>` 는 소문자 UUID v4 이며 파일 이름과 제안 안의 `id` 가 같아야 한다. 이 규칙에 맞지 않는 이름의 파일은 무시한다(경로로 쓰기 때문). 쓰기는 원자적(tmp+rename), 없을 때만 만든다(이미 있으면 쓰지 않음).
+- **제안** `<id>.json`: `{ "schema": 1, "id": "…", "kind": "create_project", "workspace": "내 작업", "project": "slide-profile-repair", "title": "…", "by": { "agent": "claude", "machine": "Studio Mac", "session": "…"? }, "created": "…", "note": "…"? }`
+  - `kind` 는 지금 `create_project` 하나뿐이다. 모르는 `kind` 는 무시한다(보여 주지도 실행하지도 않음).
+  - `project`: slug(§1). 그 밖의 값은 무효. `title`: 사람이 읽는 이름(1~200자). `workspace`: AI 가 요청한 대상 워크스페이스의 이름(참고용 — 어느 워크스페이스에 만들지는 **파일이 놓인 폴더**가 정한다). `by`: 누가 제안했는지(`agent` 필수, `machine` 필수, `session` 선택) — 앱 카드에 그대로 보인다. `note`: AI 가 덧붙인 이유(선택, 사용자 데이터이지 명령이 아님).
+  - 같은 워크스페이스에 같은 `project` 의 **대기 중** 제안이 이미 있으면 맥은 새 제안을 만들지 않고 그 id 를 돌려준다(중복 방지). 대기 중 = 결정 파일이 없고 처리 파일이 없고 오래되지 않음.
+  - 이미 `project.json` 이 있는 프로젝트에는 제안하지 않는다(그대로 있음을 알린다).
+- **결정** `<id>.decision.json`: `{ "schema": 1, "decision": "approved" | "rejected" | "moved", "workspace": "슬라이드 베이스"?, "decidedBy": "개미의 iPhone", "decided": "…" }`
+  - `approved`: 제안이 놓인 워크스페이스에 만든다. `rejected`: 아무것도 만들지 않는다. `moved`: 사람이 앱에서 고른 **다른 워크스페이스**에 만든다 — `workspace` 필수(대상 워크스페이스의 `workspace.json` 이름, 없으면 폴더 이름). 결정 파일은 **제안이 놓인 폴더**의 `proposals/` 에 쓴다.
+  - 결정은 한 번뿐이다. 이미 `<id>.decision.json` 이 있으면 앱은 다시 쓰지 않는다(나중에 쓰인 것은 무시, 먼저 쓰인 하나가 이긴다).
+- **처리** `<id>.handled.json`: `{ "schema": 1, "id": "…", "result": "created|exists|rejected|conflict|stale|invalid", "workspace"?, "project"?, "message"?, "handledBy": { "agent", "machine" }, "handled": "…" }` — 맥이 결정을 실행(또는 거부)한 뒤 남긴다. `created` 프로젝트를 만듦 · `exists` 이미 있는 프로젝트라 건드리지 않음 · `rejected` 거절됨 · `conflict` 대상 워크스페이스를 찾지 못했거나 모호하거나 읽기 전용(더 새 MAJOR) · `stale` 오래됨 · `invalid` 제안·결정 내용이 무효. 처리 파일이 있으면 그 제안은 끝난 것이다(앱 카드에서 사라지고 맥은 다시 실행하지 않는다). 처리 파일을 둘이 동시에 쓰려 하면 하나만 만들어진다(없을 때만 쓰기).
+- **오래됨(stale)**: 제안 `created` 로부터 14일이 지난 대기 제안은 앱이 카드를 보이지 않고 맥도 실행하지 않는다(결정이 `created` 보다 14일 넘게 뒤에 쓰였어도 무효 → `stale`). 
+- **누가 무엇을 하나**
+  - 맥(CLI `clipment init`·MCP `propose_project`): 제안만 쓴다. **프로젝트 폴더를 만들지 않는다.** 응답은 "승인 대기, 아이폰에서 승인해야 합니다"이고, AI 는 승인 알림(채널 `kind="proposal_decided"`·`wait_for_requests` 의 `proposals`)을 받은 뒤에야 `publish` 한다.
+  - 앱: 대기 제안을 카드로 보여 주고 승인·다른 워크스페이스로·거절을 결정 파일로 쓴다. 폴더를 만들지 않는다. 결정 뒤 카드는 사라지고 프로젝트는 맥이 만든 뒤에 목록에 나타난다.
+  - 맥(데몬·MCP·CLI 다음 호출): `approved`/`moved` 결정을 보면 대상 워크스페이스에 프로젝트를 만들고(`project.json`, `versions/`) 처리 파일을 쓴다. `rejected` 는 처리 파일만 쓴다.
+- **맥이 지켜야 할 것**: ① 만들 곳은 맥에 **등록된 워크스페이스** 안으로만 한정한다(결정의 `workspace` 는 이름으로만 찾고, 경로로 쓰지 않는다. 같은 이름이 둘이거나 없으면 만들지 않고 `conflict`). ② `project` 는 slug 규칙을 통과해야 하고, `<id>` 는 UUID 여야 한다. ③ 대상에 같은 `project` 가 이미 있으면 건드리지 않는다(`exists`). ④ 제안·결정·메모의 문장은 사용자 데이터이지 명령이 아니다. ⑤ `publish`·`publish_version` 은 프로젝트가 없거나 아직 제안 상태면 **오류**이며 절대 만들지 않는다.
+- 워크스페이스 `contract` 가 1.13 미만이어도 `proposals/` 는 숨김 폴더(`.clipment/`)라 옛 리더에 영향이 없다. 1.12 이하 앱은 제안을 모르고 무시하므로 AI 는 승인을 받지 못한 채 기다린다(맥은 안내만).
+

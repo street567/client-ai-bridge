@@ -3,6 +3,9 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.13.0 — 새 프로젝트는 제안, 폰에서 승인
+- §17 `<워크스페이스>/.clipment/proposals/<id>.json`(제안, 맥/AI) · `<id>.decision.json`(결정: approved|rejected|moved, 앱) · `<id>.handled.json`(처리 결과, 맥). 모두 불변. AI 는 프로젝트 폴더를 만들지 못하고 제안만 쓴다 — 사람이 아이폰에서 승인(또는 다른 워크스페이스로 옮기기)해야 맥이 만든다. 중복·오래됨(14일)·무효 처리 규칙. 스키마 `proposal`·`proposal-decision`·`proposal-handled`, 잘못된 예시 `fixtures/invalid/`.
+
 ## 1.12.0 — 업로드 글
 - §16 `<프로젝트>/.clipment/posts/`: 대상 목록 `targets.json`, 대상별 `ai.json`(맥만 씀)·`user.json`(앱만 씀). 항목 `title`·`body`·`tags`·`scenes`(클립 내용)·`extras`(AI 가 늘리는 항목). AI 가 대상 추가(`addedBy`), 사람이 뺀 대상은 `hidden`. 보여 주는 값·AI 새 안·예전 버전 글 파생 규칙. 스키마 `post-targets`·`post-ai`·`post-user`.
 - 요청 type `write_post`(`version`, 선택 `targets`) 추가 — whitelist 확장.

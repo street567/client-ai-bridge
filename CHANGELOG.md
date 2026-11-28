@@ -1,5 +1,11 @@
 # 변경 이력
 
+## Unreleased (0.10.0)
+- **새 프로젝트는 "제안", 아이폰에서 승인해야 만들어짐 (계약 1.13, SPEC §17)**. AI 세션이 제목만 보고 엉뚱한 워크스페이스에 프로젝트를 만들던 일(`slide-base/slide-profile-repair`)을 코드로 막음: `clipment init`·MCP `propose_project` 는 프로젝트 폴더를 만들지 않고 `<워크스페이스>/.clipment/proposals/<id>.json` 제안만 쓰고 `{status:"proposed", id}` 와 "아이폰에서 승인 대기" 안내를 돌려줌. 폰이 쓴 `<id>.decision.json`(approved|rejected|moved) 을 데몬(매 틱)·MCP(`wait_for_requests`·`list_proposals`·채널 폴링)·CLI(`clipment proposals`, `publish` 직전)가 보면 그때 대상 워크스페이스에 프로젝트를 만들고 `<id>.handled.json` 을 남김. `moved` 는 폰이 고른 워크스페이스(등록 이름 → workspace.json 이름, 정확히 하나일 때만; 경로로 쓰지 않음), `rejected` 는 아무것도 만들지 않음, 이미 있는 프로젝트는 건드리지 않음(`exists`), 14일 지난 제안·결정은 무효(`stale`). 제안·결정 파일의 id·slug 검증으로 경로 이탈 차단.
+- `publish`/`publish_version` 은 프로젝트가 없거나 승인 대기면 오류("승인 대기 중" / "프로젝트 없음")이고 절대 만들지 않음(원래도 자동 생성은 없었음 — 이제 안내가 명확하고 방금 승인된 것은 먼저 만든 뒤 진행).
+- 승인 결과를 기다리는 AI 에게: 채널 알림 `kind="proposal_decided"`(`proposalId`·`project`·`result`·`ref`), `wait_for_requests` 결과의 `proposals`(요청이 없어도 결정이 오면 반환). 새 MCP 도구 `propose_project`, `list_proposals`, 새 CLI `clipment proposals`. `initProject` 는 내부 함수로만 남고 CLI·서버는 쓰지 않음(테스트가 검사). MCP 지침·`skills/apply-feedback` 에 흐름 설명(워크스페이스 짐작 금지 문구 유지).
+- 주의: 1.12 이하 앱은 제안을 모르므로 승인을 못 받는다 → 앱 업데이트 필요. 계약 지원 1.13(`SUPPORTED`).
+
 ## Unreleased (0.9.1)
 - **게시 순서: 미리보기·meta 먼저, 원본은 나중** (`publish`/`publish_version`). 구글 드라이브·iCloud 클라이언트가 나타난 순서대로 올려 큰 원본이 작은 미리보기를 막던 문제. 이제 `preview.mp4`·`meta.json`(·`script.json`)이 든 버전 폴더를 먼저 rename 으로 공개하고, 원본은 그 뒤 `.original.<ext>.tmp` 로 복사해 rename. 원본 복사가 끝나야 명령이 반환됨. 복사가 실패하면 meta 에서 `original` 을 뺀 채(미리보기만) 오류 반환. 주의: 복사 중에는 meta.original 이 아직 없는 파일을 가리킴(원본은 요청 시에만 받으므로 영향 작음). `--no-original` 은 그대로.
 - **새 프로젝트를 올릴 워크스페이스를 짐작하지 않기** (MCP 지침·`skills/apply-feedback`). 사람이 이름을 말했거나 연동 프롬프트·요청에 적힌 워크스페이스만 쓰고, 정해지지 않았으면 `list_workspaces` 후보를 보여 주고 먼저 묻는다. 제목·파일 이름이 워크스페이스 이름과 비슷하다고 고르지 않는다("슬라이드 …" 영상이 `slide-base` 로 들어간 일).

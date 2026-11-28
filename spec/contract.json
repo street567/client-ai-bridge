@@ -1,5 +1,5 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -16,6 +16,9 @@
     "script": "schemas/script.schema.json",
     "postTargets": "schemas/post-targets.schema.json",
     "postAi": "schemas/post-ai.schema.json",
-    "postUser": "schemas/post-user.schema.json"
+    "postUser": "schemas/post-user.schema.json",
+    "proposal": "schemas/proposal.schema.json",
+    "proposalDecision": "schemas/proposal-decision.schema.json",
+    "proposalHandled": "schemas/proposal-handled.schema.json"
   }
 }

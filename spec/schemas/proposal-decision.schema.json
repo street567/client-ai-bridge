@@ -1,0 +1,12 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": ".clipment/proposals/<id>.decision.json", "type": "object",
+  "required": ["decision", "decidedBy", "decided"],
+  "properties": {
+    "schema": {"type":"integer"},
+    "decision": {"type":"string","enum":["approved","rejected","moved"]},
+    "workspace": {"type":"string","minLength":1,"maxLength":64,"pattern":"^[^/\\\\.\\u0000][^/\\\\\\u0000]*$","description":"target workspace name (workspace.json name); required when decision is moved"},
+    "decidedBy": {"type":"string","minLength":1},
+    "decided": {"type":"string"}
+  },
+  "if": {"properties":{"decision":{"const":"moved"}},"required":["decision"]},
+  "then": {"required":["workspace"]},
+  "additionalProperties": true }

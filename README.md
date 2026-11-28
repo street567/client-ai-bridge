@@ -68,7 +68,8 @@ clipment index ~/Library/Mobile\ Documents/com~apple~CloudDocs/Clipment [--depth
 `clipment <명령>` (= `cliprev`, 설치 후) 또는 `bun src/cli.ts <명령>`. 읽기 명령은 `--json` 지원.
 
 ```
-clipment init simracing-vertical --title "심레이싱 버티컬"
+clipment init simracing-vertical --title "심레이싱 버티컬"   # 폴더를 만들지 않고 "제안"만 씀 — 아이폰 앱에서 승인해야 만들어짐 (SPEC §17)
+clipment proposals                                    # 승인 대기 · 승인된 결정 실행 · 최근 결과
 clipment projects                                     # 모든 워크스페이스의 프로젝트 (워크스페이스/프로젝트, 잠금 표시)
 clipment lock simracing-vertical --note "최종본 v003"   # 완료 잠금 (SPEC §8). unlock 으로 해제
 clipment publish simracing-vertical ~/Movies/cut.mp4 --note "첫 컷" [--quality 540p] [--lite] [--no-original] [--upload]
