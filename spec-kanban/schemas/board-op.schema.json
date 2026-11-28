@@ -51,6 +51,11 @@
        "type": "null"
       }
      ]
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
     }
    },
    "patternProperties": {

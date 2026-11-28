@@ -1,5 +1,13 @@
 # 변경 이력
 
+## Unreleased (kanban-guard)
+- **에이전트 칸반: "앱이 정하고 AI 는 실행만 한다" (계약 1.4, 추가만, SPEC §18)** — 지침이 아니라 도구(쓰기 경로)와 테스트가 강제. 버전은 올리지 않았음(릴리스 때 0.10.0 이상으로 — 앱이 이 버전 미만이면 업데이트 배너).
+- **범위**: 모든 클라우드 쓰기는 `Store` 한 곳을 지나며 ① 경로가 이 세션 보드 폴더·`<root>/proposals`·`kanban.json` 안인지(`..`·절대 경로·심볼릭 링크 탈출 거부, `core/scope.ts`) ② 스키마 ③ 활동 기록을 확인한다. MCP 쓰기 도구는 `board`/`workspace` 인자가 다른 곳을 가리키면 거부하고, 세션 cwd 가 더 이상 그 워크스페이스로 라우팅되지 않아도 거부(아무것도 안 씀, 활동에 `denied`).
+- **구조 변경은 제안만**: 새 도구 `board_new`·`board_rename`·`board_remove`(보드), `board_delete`(카드 삭제), `board_archive`(자기 카드 세션 누적 3개까지만 직접, 그 이상·남의 카드는 제안/거부), `board_proposals`(상태 + 승인된 것 실행). 제안은 `<root>/proposals/<id>.json`, 폰이 `<id>.decision.json`(approve|reject), 맥이 승인된 것만 실행하고 `<id>.result.json`. 지우지 않고 `trash/` 로 옮김. 7일 지나면 expired. 감시 스크립트도 10초마다 승인된 제안을 실행한다. `kanban_setup`/`kanban_remove`(사용자 터미널·동의 프롬프트)는 기존 `confirm` 방식 그대로.
+- **활동 기록**: `boards/<b>/activity/<컴퓨터>-<해시6>.jsonl` 에 저장소 쓰기마다 한 줄(`{at,machine,agentKey,lane,session,tool,action,cardId?,summary}`). 예외는 now.json·progress 이벤트·receipt·session.json 뿐(테스트가 목록을 고정).
+- **쓰기 전 스키마 검증**: `core/validate.ts`(의존성 없는 JSON Schema 부분집합, `spec-kanban/schemas` 사용). 저장소의 모든 쓰기에서 돌므로 hook·감시·MCP 모두 적용(내장 모듈만 — 테스트가 import 그래프 확인). 틀리면 쓰지 않고 오류.
+- **버전**: now.json 에 `pluginVersion`. 보드 열쇠 `title`(이름 바꾸기). 새 보드 `kanban.json` 은 `contract:"1.4"`.
+
 ## Unreleased (0.9.1)
 - **게시 순서: 미리보기·meta 먼저, 원본은 나중** (`publish`/`publish_version`). 구글 드라이브·iCloud 클라이언트가 나타난 순서대로 올려 큰 원본이 작은 미리보기를 막던 문제. 이제 `preview.mp4`·`meta.json`(·`script.json`)이 든 버전 폴더를 먼저 rename 으로 공개하고, 원본은 그 뒤 `.original.<ext>.tmp` 로 복사해 rename. 원본 복사가 끝나야 명령이 반환됨. 복사가 실패하면 meta 에서 `original` 을 뺀 채(미리보기만) 오류 반환. 주의: 복사 중에는 meta.original 이 아직 없는 파일을 가리킴(원본은 요청 시에만 받으므로 영향 작음). `--no-original` 은 그대로.
 - **새 프로젝트를 올릴 워크스페이스를 짐작하지 않기** (MCP 지침·`skills/apply-feedback`). 사람이 이름을 말했거나 연동 프롬프트·요청에 적힌 워크스페이스만 쓰고, 정해지지 않았으면 `list_workspaces` 후보를 보여 주고 먼저 묻는다. 제목·파일 이름이 워크스페이스 이름과 비슷하다고 고르지 않는다("슬라이드 …" 영상이 `slide-base` 로 들어간 일).

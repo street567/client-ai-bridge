@@ -57,6 +57,7 @@ export interface SessionState {
   lane?: LaneLocal
   agent?: string // LLM 종류(없으면 claude)
   taken?: string[] // 맡은 카드(맡은 순서)
+  directArchives?: number // board_archive 로 바로 보관한 카드 수(세션 누적, 3 초과는 제안이 필요 — 쪼개서 우회 방지)
   inited: boolean
   cards: Record<string, CardLocal>
   tasks: Record<string, string> // taskId → cardId

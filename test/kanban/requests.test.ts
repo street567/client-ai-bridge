@@ -489,9 +489,9 @@ describe('설정 · 버전', () => {
       else process.env.AGENT_KANBAN_CONFIG = prev
     }
   })
-  test('계약 1.3.0 + 스키마·픽스처', () => {
+  test('계약 1.4.0 + 스키마·픽스처', () => {
     const c = readJ(join(SPEC, 'contract.json'))
-    expect(c.version).toBe('1.3.0')
-    for (const k of ['request', 'requestTaken', 'requestDone']) expect(existsSync(join(SPEC, c.files[k]))).toBe(true)
+    expect(c.version).toBe('1.4.0')
+    for (const k of ['request', 'requestTaken', 'requestDone', 'proposal', 'proposalDecision', 'proposalResult', 'activity']) expect(existsSync(join(SPEC, c.files[k]))).toBe(true)
   })
 })

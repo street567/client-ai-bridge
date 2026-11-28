@@ -39,6 +39,10 @@
   },
   "replacedBy": {
    "type": "string"
+  },
+  "pluginVersion": {
+   "type": "string",
+   "maxLength": 32
   }
  },
  "additionalProperties": true

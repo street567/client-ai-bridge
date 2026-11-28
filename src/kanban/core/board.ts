@@ -3,7 +3,8 @@
 import type { Config } from '../config.ts'
 import { iso } from './fs.ts'
 import { derive } from './derive.ts'
-import { laneTitle } from './lane.ts'
+import { machineSlug } from './activity.ts'
+import { laneTitle, machineId } from './lane.ts'
 import { cardId as mkCardId, newId, type CardKind } from './ids.ts'
 import { clean } from './redact.ts'
 import type { CardStatus, SessionState } from './localstate.ts'
@@ -23,8 +24,24 @@ export interface Ctx {
 
 export const NOW_MIN_INTERVAL_MS = 5000
 
-export function newCtx(cfg: Config, store: Store, st: SessionState): Ctx {
-  return { cfg, store, st, notices: [] }
+/** 이 세션·도구가 저장소의 쓰기마다 남길 활동 기록의 주체(SPEC 1.4 §18.3). 컴퓨터 이름은 세션에 정해져 있을 때만(없으면 "mac") */
+export function refreshActor(ctx: Ctx, tool?: string) {
+  const { st } = ctx
+  const machine = st.machine || 'mac'
+  ctx.store.actor = {
+    session: st.sessionId,
+    tool: tool ?? ctx.store.actor?.tool ?? 'hook',
+    machine,
+    slug: machineSlug(machine, machineId()),
+    ...(st.lane?.name ? { lane: st.lane.name } : {}),
+    ...(st.lane?.agentKey ? { agentKey: st.lane.agentKey } : {}),
+  }
+}
+
+export function newCtx(cfg: Config, store: Store, st: SessionState, tool = 'hook'): Ctx {
+  const ctx: Ctx = { cfg, store, st, notices: [] }
+  refreshActor(ctx, tool)
+  return ctx
 }
 
 /** 카드가 없으면 만든다(card.json 배타 생성 + created 이벤트). 카드 id 반환 */
