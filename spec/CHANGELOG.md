@@ -3,6 +3,9 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.14.0 — AI 활동 기록 · 플러그인 버전 · 쓰기 전 검증
+- §18 `<워크스페이스>/.clipment/activity/<machine>.jsonl`(맥이 쓰기마다 한 줄씩 덧붙임) · `.clipment/agents/<machine>.json`(맥 플러그인 버전, 앱이 최소 버전과 비교해 업데이트 배너). 맥은 스키마가 있는 모든 파일을 쓰기 전에 검증. 스키마 `activity`·`agent`.
+
 ## 1.13.0 — 새 프로젝트는 제안, 폰에서 승인
 - §17 `<워크스페이스>/.clipment/proposals/<id>.json`(제안, 맥/AI) · `<id>.decision.json`(결정: approved|rejected|moved, 앱) · `<id>.handled.json`(처리 결과, 맥). 모두 불변. AI 는 프로젝트 폴더를 만들지 못하고 제안만 쓴다 — 사람이 아이폰에서 승인(또는 다른 워크스페이스로 옮기기)해야 맥이 만든다. 중복·오래됨(14일)·무효 처리 규칙. 스키마 `proposal`·`proposal-decision`·`proposal-handled`, 잘못된 예시 `fixtures/invalid/`.
 

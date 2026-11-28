@@ -6,6 +6,8 @@ import { assertWorkspaceWritable } from './contract.ts'
 import { resolveProject, ValidationError, workspaces, type Workspace } from './paths.ts'
 import { assertAuthor, assertUnlocked } from './store.ts'
 import { QUALITIES, DEFAULT_QUALITY, parseQuality, type Quality, type QualityDesignation } from './types.ts'
+import { assertValidFile } from './validate.ts'
+import { logActivity, logProjectActivity } from './activity.ts'
 
 /**
  * 작업용 화질 (SPEC §13): 프로젝트 `.clipment/quality.json` (고쳐 쓰는 파일, 마지막에 쓴 쪽이 이김) +
@@ -63,6 +65,7 @@ export function assertQuality(v: unknown): Quality {
 }
 
 async function atomicWrite(file: string, text: string) {
+  assertValidFile(file, text, existsSync(file) ? await readFile(file, 'utf8').catch(() => null) : null) // 스키마에 안 맞으면 쓰지 않는다 (SPEC §18)
   await mkdir(dirname(file), { recursive: true })
   const tmp = join(dirname(file), `.${basename(file)}.tmp`)
   await writeFile(tmp, text)
@@ -89,6 +92,7 @@ export async function setProjectQuality(ref: string, quality: Quality, o: SetQua
     ...(o.authorName?.trim() ? { authorName: o.authorName.trim().slice(0, 64) } : {}),
   }
   await writeQualityDesignation(dir, d)
+  await logProjectActivity(ref, { action: 'quality', summary: `프로젝트 화질 지정: ${quality}` })
   return d
 }
 
@@ -100,6 +104,7 @@ export async function clearProjectQuality(ref: string, o: { force?: boolean } = 
   const file = qualityPath(dir)
   if (!existsSync(file)) return false
   await rm(file, { force: true })
+  await logProjectActivity(ref, { action: 'quality', summary: '프로젝트 화질 지정 해제' })
   return true
 }
 
@@ -120,6 +125,7 @@ export async function setWorkspaceQuality(wsName: string, quality: Quality | nul
   if (quality) next.previewQuality = assertQuality(quality)
   else delete next.previewQuality
   await atomicWrite(file, JSON.stringify(next, null, 2) + '\n')
+  await logActivity(w.path, { action: 'quality', summary: quality ? `워크스페이스 기본 화질: ${quality}` : '워크스페이스 기본 화질 해제' })
   return quality
 }
 

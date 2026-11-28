@@ -7,6 +7,7 @@ import {
   projectDir, repliesDir, requestsDir, resolveProject, safeJoin, workspaces, type Workspace, ValidationError, versionDir, versionLabel,
 } from './paths.ts'
 import { assertWorkspaceWritable } from './contract.ts'
+import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
 import { listJsonStems, listSubdirs, readJson, writeJsonNew } from './fsutil.ts'
 import {
@@ -291,6 +292,7 @@ export async function addReply(slug: string, commentId: string, input: ReplyInpu
   if (input.fixedIn !== undefined) r.fixedIn = input.fixedIn
   if (fixedAt !== undefined) r.fixedAt = fixedAt
   await writeJsonNew(join(repliesDir(slug, commentId), id + '.json'), r)
+  await logProjectActivity(slug, { action: 'reply', ...(r.fixedIn !== undefined ? { version: r.fixedIn } : {}), summary: `코멘트에 답함${r.status ? ` (${r.status})` : ''}: ${r.text}` })
   return r
 }
 
@@ -327,6 +329,7 @@ export async function addComment(slug: string, input: CommentInput): Promise<Com
   const an = input.authorName?.trim()
   if (an) c.authorName = an.slice(0, 64)
   await writeJsonNew(join(commentsDir(slug), id + '.json'), c)
+  await logProjectActivity(slug, { action: 'add_comment', ...(version > 0 ? { version } : {}), summary: `사용자 요청을 코멘트로 기록: ${c.text}` })
   return c
 }
 
@@ -420,6 +423,7 @@ export async function addProgress(
   const created = nextIso(await listProgress(slug, requestId))
   const e: ProgressEvent = { schema: 1, id, requestId, state, message, agent, created }
   await writeJsonNew(join(progressDir(slug, requestId), id + '.json'), e)
+  await logProjectActivity(slug, { action: 'progress', agent, summary: `진행 ${state}${message ? `: ${message}` : ''}` })
   return e
 }
 
@@ -460,6 +464,7 @@ export async function setLock(ref: string, state: 'locked' | 'unlocked', o: { au
   const an = o.authorName?.trim()
   if (an) e.authorName = an.slice(0, 64)
   await writeJsonNew(join(locksDir(ref), id + '.json'), e)
+  await logProjectActivity(ref, { action: 'lock', agent: o.author, summary: state === 'locked' ? `완료로 잠금${e.note ? `: ${e.note}` : ''}` : '잠금 해제' })
   return e
 }
 

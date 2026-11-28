@@ -64,6 +64,11 @@ clipment index ~/Library/Mobile\ Documents/com~apple~CloudDocs/Clipment [--depth
 
 플러그인에는 `/clipment:organize [루트]` 슬래시 명령과 `organize-root` 스킬이 있어, 루트 경로 확인 → `clipment index` → 결과 보고까지 안내합니다(`--fix`·폴더 이동은 확인 후에만, 삭제 없음).
 
+## AI 활동 기록 · 검증 · 버전 (SPEC §18)
+- 쓰기 작업(제안·게시·답글·코멘트·진행·잠금·대본·음성·글·화질·업로드 지정·작업 지침)마다 도구가 `<워크스페이스>/.clipment/activity/<기기>.jsonl` 에 한 줄 덧붙입니다(앱 "AI 활동" 목록). 지침이 아니라 CLI·MCP·데몬이 스스로 남깁니다.
+- 맥이 쓰는 모든 계약 파일은 쓰기 직전에 `spec/schemas` 로 검증하고, 어긋나면 쓰지 않고 오류입니다(`src/core/validate.ts`).
+- `<워크스페이스>/.clipment/agents/<기기>.json` 에 이 플러그인 버전을 남기고, 앱은 최소 버전(0.10.0)보다 낮으면 "맥 플러그인 업데이트 필요" 배너와 `clipment update` 를 보여 줍니다.
+
 ## CLI
 `clipment <명령>` (= `cliprev`, 설치 후) 또는 `bun src/cli.ts <명령>`. 읽기 명령은 `--json` 지원.
 

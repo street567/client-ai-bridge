@@ -24,6 +24,7 @@ export function mkBundled(dir: string, version: string, fake: Record<string, unk
 export function mkReal(dir: string, version: string) {
   mkdirSync(dir, { recursive: true })
   cpSync(join(REPO, 'src'), join(dir, 'src'), { recursive: true })
+  cpSync(join(REPO, 'spec'), join(dir, 'spec'), { recursive: true }) // validate.ts 가 spec/schemas 를 정적 import
   const pkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'))
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...pkg, version }))
   if (!existsSync(join(dir, 'node_modules'))) symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'))

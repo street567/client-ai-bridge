@@ -8,6 +8,7 @@ import {
 import { readJson, writeJsonNew } from './fsutil.ts'
 import { listWorkspaceProjects } from './store.ts'
 import { CONTRACT_STAMP } from './contract.ts'
+import { assertValidFile } from './validate.ts'
 
 export interface WorkspaceStatus extends Workspace { reachable: boolean; projects: number }
 
@@ -166,9 +167,11 @@ export function indexPath(root: string): string { return join(resolve(root), '.c
 /** tmp + rename 으로 원자적으로 덮어쓴다 (맥만 쓰는 파일이라 덮어써도 충돌 없음) */
 export async function writeRootIndex(root: string, index: RootIndex): Promise<string> {
   const file = indexPath(root)
+  const text = JSON.stringify(index, null, 2) + '\n'
+  assertValidFile(file, text) // 스키마에 안 맞으면 쓰지 않는다 (SPEC §18)
   await mkdir(dirname(file), { recursive: true })
   const tmp = join(dirname(file), '.index.json.tmp')
-  await writeFile(tmp, JSON.stringify(index, null, 2) + '\n')
+  await writeFile(tmp, text)
   try { await rename(tmp, file) } catch (e) { await rm(tmp, { force: true }); throw e }
   return file
 }

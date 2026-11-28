@@ -32,6 +32,7 @@ function mkRemote(steps: { version: string; tag?: boolean }[]) {
   mkdirSync(dev, { recursive: true })
   git(dev, 'init', '-q', '-b', 'main')
   cpSync(join(REPO, 'src'), join(dev, 'src'), { recursive: true })
+  cpSync(join(REPO, 'spec'), join(dev, 'spec'), { recursive: true })
   cpSync(join(REPO, 'bun.lock'), join(dev, 'bun.lock'))
   writeFileSync(join(dev, '.gitignore'), 'node_modules/\n')
   for (const s of steps) {

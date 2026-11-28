@@ -6,6 +6,7 @@ import { assertWorkspaceWritable } from './contract.ts'
 import { atomicWriteReplace, isPlaceholder, readJson } from './fsutil.ts'
 import { assertId, isId, resolveProject, ValidationError } from './paths.ts'
 import { assertUnlocked } from './store.ts'
+import { logProjectActivity } from './activity.ts'
 
 /**
  * 대본 (SPEC §14): `<프로젝트>/script/script.json` + `script/mine/<id>.m4a`(앱 녹음) + `script/ai/<id>.m4a`(맥 AI 음성).
@@ -208,6 +209,7 @@ export async function setScriptLines(ref: string, input: ScriptLineInput[], opts
     if (opts.language) raw.language = opts.language
     if (typeof raw.schema !== 'number') raw.schema = 1
   }, { force: opts.force })
+  await logProjectActivity(ref, { action: 'script_set', agent: opts.author, summary: `대본 ${input.length}줄 ${mode === 'append' ? '추가' : '쓰기'}` })
   return describeScript(ref)
 }
 

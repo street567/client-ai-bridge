@@ -6,11 +6,11 @@
       "name": "clip-review-mac",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.0.0",
+        "ajv": "^8.20.0",
         "zod": "^3.23.0",
       },
       "devDependencies": {
         "@types/bun": "latest",
-        "ajv": "^8.20.0",
         "typescript": "^5.5.0",
       },
     },

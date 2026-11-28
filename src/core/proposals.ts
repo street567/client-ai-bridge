@@ -6,7 +6,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { assertWorkspaceWritable, readWorkspaceContract } from './contract.ts'
 import { readJson, writeJsonNew } from './fsutil.ts'
@@ -14,7 +13,7 @@ import { isId, isSlug, resolveProject, ValidationError, workspaces, type Workspa
 import { getProject, initProject, requireProject } from './store.ts'
 import { ensureWorkspaceJson } from './workspaces.ts'
 import { agentName } from './wait.ts'
-import { resolveMachineName } from '../kanban/core/lane.ts'
+import { logActivity, proposalMachine } from './activity.ts'
 
 /** 대기 제안·결정이 유효한 기간 (SPEC §17) */
 export const PROPOSAL_STALE_MS = 14 * 24 * 3600_000
@@ -129,9 +128,6 @@ async function listAll(now = Date.now(), only?: Workspace[]): Promise<ProposalEn
   return out
 }
 
-export function proposalMachine(): string {
-  return process.env.CLIPMENT_MACHINE?.trim() || resolveMachineName(undefined, undefined, hostname).name
-}
 
 // ---------- 제안 쓰기 (CLI init · MCP propose_project) ----------
 
@@ -165,6 +161,7 @@ export async function proposeProject(ref: string, opts: ProposeOptions = {}): Pr
   }
   await ensureWorkspaceJson(workspace.path)
   await writeJsonNew(proposalFile(workspace, id), proposal)
+  await logActivity(workspace.path, { action: 'propose_project', project: slug, summary: `새 프로젝트 제안: ${proposal.title}` })
   return { status: 'proposed', id, workspace: workspace.name, project: slug, ref: full, message: AWAIT_MESSAGE }
 }
 
@@ -207,8 +204,14 @@ export async function settleProposals(opts: { workspaces?: Workspace[]; now?: nu
     if (e.state !== 'decided' || !e.decision) continue
     const { proposal: p, decision: d, workspace: origin } = e
     const base = { id: p.id, project: p.project, title: p.title, decision: d.decision, by: p.by }
+    let logWs: Workspace = origin // 활동 기록은 결과가 생긴 워크스페이스에 남긴다
     const done = async (result: HandledResult, extra: { workspace?: string; message?: string } = {}) => {
-      if (await writeHandled(origin, p.id, result, { project: p.project, ...extra })) events.push({ ...base, result, ...extra })
+      if (!(await writeHandled(origin, p.id, result, { project: p.project, ...extra }))) return
+      events.push({ ...base, result, ...extra })
+      await logActivity(logWs.path, {
+        action: result === 'created' ? 'create_project' : result === 'rejected' ? 'proposal_rejected' : 'proposal_handled', project: p.project,
+        summary: result === 'created' ? `프로젝트 만듦 (폰에서 승인됨): ${p.title}` : result === 'rejected' ? `제안 거절됨: ${p.title}` : `제안 처리 안 됨(${result}): ${p.title}`,
+      })
     }
     const lag = Date.parse(d.decided) - Date.parse(p.created)
     if (lag > PROPOSAL_STALE_MS) { await done('stale', { message: '제안이 오래돼 결정이 무효입니다' }); continue }
@@ -219,6 +222,7 @@ export async function settleProposals(opts: { workspaces?: Workspace[]; now?: nu
       if (typeof t === 'string') { await done('conflict', { message: t }); continue }
       target = t
     } else target = origin
+    logWs = target
     try {
       await assertWorkspaceWritable(target.path)
       const dir = join(target.path, p.project)

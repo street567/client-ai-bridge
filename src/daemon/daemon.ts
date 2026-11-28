@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
-  listRequests, drainUnknownRequestTypes, settleProposals,
+  listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo,
 } from '../core/index.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
 import { configuredTtsEngine, loadDaemonConfig, type DaemonConfig } from './config.ts'
@@ -223,6 +223,12 @@ export class Daemon {
     // 새 프로젝트 제안 (SPEC §17): 아이폰에서 승인/이동된 결정이 있으면 프로젝트를 만든다 (거절·무효는 처리 파일만)
     try { for (const ev of await settleProposals()) this.log.log('info', '프로젝트 제안 처리', { id: ev.id, project: ev.project, result: ev.result, workspace: ev.workspace }) }
     catch (e) { this.log.log('warn', '프로젝트 제안 처리 실패', { err: String(e) }) }
+
+    // 플러그인 버전 표시 (SPEC §18): 앱이 너무 옛 버전을 알아보도록 각 워크스페이스에 이 맥의 버전을 남긴다 (같으면 쓰지 않음)
+    for (const w of workspaces()) {
+      if (!existsSync(w.path)) continue
+      try { await touchAgentInfo(w.path) } catch (e) { this.log.log('warn', '버전 파일 쓰기 실패', { ws: w.name, err: String(e) }) }
+    }
 
     // 대본 AI 음성 (SPEC §14): script.json 이 바뀐 프로젝트만. 합성은 느리므로 백그라운드로 돌리고 tick 은 막지 않는다
     if (!this.scriptBusy) this.scriptBusy = this.scriptPass(now).catch(e => this.log.log('warn', '대본 음성 점검 실패', { err: String(e) })).finally(() => { this.scriptBusy = null })

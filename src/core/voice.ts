@@ -5,6 +5,7 @@ import { isId, resolveProject, ValidationError } from './paths.ts'
 import { aiTextHash, aiStatus, modifyScript, readScript, removeOrphanAiVoices, voiceFileOf, type ScriptLine } from './script.ts'
 import { assertUnlocked } from './store.ts'
 import { TtsConfigError, type TtsEngine } from './tts.ts'
+import { logProjectActivity } from './activity.ts'
 
 export interface VoiceResult {
   project: string; engine: string; language: string
@@ -71,6 +72,7 @@ export async function generateVoices(ref: string, o: VoiceOptions): Promise<Voic
   }
   const ids = new Set<string>(script.lines.map(l => l.id))
   res.removed = await removeOrphanAiVoices(ref, ids)
+  if (res.generated.length || res.removed.length) await logProjectActivity(ref, { action: 'voice', summary: `AI 음성 ${res.generated.length}줄 생성${res.removed.length ? `, 안 쓰는 ${res.removed.length}개 정리` : ''} (${res.engine})` })
   if (configError) throw configError
   return res
 }

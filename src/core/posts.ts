@@ -7,6 +7,7 @@ import { assertUnlocked } from './store.ts'
 import { getUploadInfo } from './upload.ts'
 import { existsSync } from 'node:fs'
 import type { Request } from './types.ts'
+import { logProjectActivity } from './activity.ts'
 
 /**
  * 업로드 글 (SPEC §16): `<프로젝트>/.clipment/posts/targets.json` (대상 목록, 앱·맥),
@@ -453,6 +454,7 @@ export async function writePost(ref: string, target: string, input: WritePostInp
   const hidden = existing?.hidden === true
   if (hidden) warnings.push(`대상 ${target} 은(는) 사람이 목록에서 뺀(숨긴) 대상입니다. 글만 썼고 숨김은 그대로입니다. 다시 켜지 않습니다`)
   const view = viewOf(entries.find(e => e.id === target)!)
+  await logProjectActivity(ref, { action: 'write_post', version: input.version, agent: opts.author, summary: `업로드 글 쓰기: ${target}${targetAdded ? ' (대상 추가)' : ''}` })
   const upload = await getUploadInfo(ref).catch(() => null)
   const user = await readRaw(dir, parts, 'user.json')
   return { file, post: mergePost(view, raw, user.json, upload?.version ?? null), warnings, targetAdded, hidden }
@@ -472,6 +474,7 @@ export async function addPostTarget(ref: string, target: string, name: string | 
   if (unusable) throw unusableMsg(unusable)
   if (info.entries.length >= MAX_TARGETS) throw new ValidationError(`대상은 숨김 포함 최대 ${MAX_TARGETS}개입니다 (${info.entries.map(e => e.id).join(', ')})`)
   await saveTargets(dir, raw, [...info.entries, { id: target, ...(name?.trim() ? { name: name.trim() } : {}), addedBy: opts.author }], opts)
+  await logProjectActivity(ref, { action: 'write_post', agent: opts.author, summary: `업로드 대상 추가: ${target}` })
   return { added: true, hidden: false, targets: await readTargets(dir) }
 }
 
@@ -491,5 +494,6 @@ export async function reorderPostTargets(ref: string, ids: string[], opts: { aut
   if (ids.length !== cur.length || cur.some(id => !ids.includes(id)))
     throw new ValidationError(`순서만 바꿀 수 있습니다: 현재 대상(숨김 포함) 전부 — ${cur.join(', ')} — 와 같은 id 여야 합니다`)
   await saveTargets(dir, raw, ids.map(id => info.entries.find(e => e.id === id)!), opts)
+  await logProjectActivity(ref, { action: 'write_post', agent: opts.author, summary: '업로드 대상 순서 바꿈' })
   return readTargets(dir)
 }

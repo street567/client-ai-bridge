@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { assertValidFile } from './validate.ts'
 
 /** iCloud 자리표시자 내려받기 요청. 테스트에서 교체 가능. */
 export type Downloader = (path: string) => void
@@ -26,6 +27,7 @@ export function placeholderTarget(entry: string): string | null {
 
 /** 같은 폴더에 .name.tmp 로 쓰고 rename. 이미 있으면 덮어쓰지 않고 실패(불변 규칙). */
 export async function atomicWriteNew(path: string, data: string | Uint8Array): Promise<void> {
+  assertValidFile(path, data) // 스키마에 안 맞는 계약 파일은 쓰지 않는다 (SPEC §18)
   if (existsSync(path)) throw new Error(`이미 존재(불변 파일): ${path}`)
   await mkdir(dirname(path), { recursive: true })
   const tmp = join(dirname(path), `.${basename(path)}.tmp`)
@@ -40,6 +42,7 @@ export async function atomicWriteNew(path: string, data: string | Uint8Array): P
 
 /** 고쳐 쓰는 파일용: 같은 폴더에 .name.tmp 로 쓰고 rename 으로 덮어쓴다 (읽는 쪽은 옛 것 또는 새 것만 본다). */
 export async function atomicWriteReplace(path: string, data: string | Uint8Array): Promise<void> {
+  assertValidFile(path, data, existsSync(path) ? await readFile(path, 'utf8').catch(() => null) : null)
   await mkdir(dirname(path), { recursive: true })
   const tmp = join(dirname(path), `.${basename(path)}.tmp`)
   await writeFile(tmp, data, { flag: 'w' })

@@ -7,6 +7,8 @@ import { versionDir, versionLabel, projectDir, safeJoin, resolveProject, Validat
 import { isPlaceholder, materialize } from './fsutil.ts'
 import { assertUnlocked, getVersion, nextVersionNumber, previewPath } from './store.ts'
 import { requireProjectForPublish } from './proposals.ts'
+import { logProjectActivity } from './activity.ts'
+import { assertValid, assertValidFile } from './validate.ts'
 import { assertWorkspaceWritable } from './contract.ts'
 import { writeUploadDesignation } from './upload.ts'
 import { agentName } from './wait.ts'
@@ -168,6 +170,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
       note: opts.note ?? '', source: basename(video), created: new Date().toISOString(), quality,
       ...(original ? { original } : {}),
     }
+    try { assertValid('meta', meta, `v${n} meta.json`) } catch (e) { await rm(stage, { recursive: true, force: true }); throw e } // 스키마에 안 맞으면 공개하지 않는다
     // 대본 스냅샷 (SPEC §14): script/script.json 이 있으면 변환 없이 복사. 없으면 만들지 않는다
     const scriptFile = join(projectDir(slug), 'script', 'script.json')
     if (existsSync(scriptFile) && !isPlaceholder(scriptFile)) await copyFile(scriptFile, join(stage, 'script.json'))
@@ -186,6 +189,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
         await rm(tmpPath, { force: true })
         const { original: _o, ...bare } = meta
         const metaTmp = join(finalDir, '.meta.json.tmp')
+        assertValidFile(join(finalDir, 'meta.json'), JSON.stringify(bare))
         await writeFile(metaTmp, JSON.stringify(bare, null, 2) + '\n')
         await rename(metaTmp, join(finalDir, 'meta.json'))
         throw new Error(`원본 복사 실패 (미리보기만 게시됨, v${n}): ${(e as Error).message}`)
@@ -197,6 +201,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
         ...(process.env.CLIPREV_AGENT_NAME?.trim() ? { authorName: process.env.CLIPREV_AGENT_NAME.trim().slice(0, 64) } : {}),
       })
     }
+    await logProjectActivity(slug, { action: 'publish', version: n, summary: `v${n} 게시 (${quality}${opts.note ? `, ${opts.note}` : ''})` })
     return meta
   } finally {
     await rm(work, { recursive: true, force: true })

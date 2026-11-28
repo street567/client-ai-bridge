@@ -4,6 +4,7 @@ import { basename, delimiter, dirname, join } from 'node:path'
 import { isPlaceholder } from './fsutil.ts'
 import { resolveProject, ValidationError, workspaces, type Workspace } from './paths.ts'
 import { assertUnlocked } from './store.ts'
+import { logActivity } from './activity.ts'
 
 /**
  * 작업 지침 (SPEC §11): `<워크스페이스>/.clipment/preferences.md`, `<프로젝트>/.clipment/preferences.md`.
@@ -82,10 +83,16 @@ export async function readPreferences(ref: string): Promise<Preferences> {
 /** 지침 쓰기. 프로젝트 지침은 잠긴 프로젝트면 거부(force 로만). */
 export async function setPreferences(ref: string, text: string, opts: { force?: boolean } = {}): Promise<string> {
   const ws = !ref.includes('/') ? workspaceByName(ref) : undefined
-  if (ws && !existsSync(join(ws.path, ref, 'project.json'))) return writePrefsFile(ws.path, text)
+  if (ws && !existsSync(join(ws.path, ref, 'project.json'))) {
+    const f = await writePrefsFile(ws.path, text)
+    await logActivity(ws.path, { action: 'preferences', summary: '워크스페이스 작업 지침 수정' })
+    return f
+  }
   const p = resolveProject(ref)
   if (!opts.force) await assertUnlocked(`${p.workspace.name}/${p.slug}`)
-  return writePrefsFile(p.dir, text)
+  const f = await writePrefsFile(p.dir, text)
+  await logActivity(p.workspace.path, { action: 'preferences', project: p.slug, summary: '프로젝트 작업 지침 수정' })
+  return f
 }
 
 // ---------- 초안 ----------

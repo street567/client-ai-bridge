@@ -6,6 +6,8 @@ import { assertWorkspaceWritable } from './contract.ts'
 import { resolveProject, ValidationError, versionDir } from './paths.ts'
 import { assertAuthor, assertUnlocked, listVersions } from './store.ts'
 import type { UploadDesignation, VersionMeta } from './types.ts'
+import { assertValidFile } from './validate.ts'
+import { logProjectActivity } from './activity.ts'
 
 /**
  * 업로드용 영상 (SPEC §12): `<프로젝트>/.clipment/upload.json` 업로드용 버전 지정.
@@ -60,6 +62,7 @@ export async function getUploadInfo(ref: string): Promise<UploadInfo | null> {
 
 export async function writeUploadDesignation(projectDir: string, d: UploadDesignation): Promise<string> {
   const file = uploadPath(projectDir)
+  assertValidFile(file, JSON.stringify(d))
   await mkdir(dirname(file), { recursive: true })
   const tmp = join(dirname(file), `.${basename(file)}.tmp`)
   await writeFile(tmp, JSON.stringify(d, null, 2) + '\n')
@@ -82,6 +85,7 @@ export async function setUploadVersion(ref: string, version: number, o: SetUploa
     ...(o.authorName?.trim() ? { authorName: o.authorName.trim().slice(0, 64) } : {}),
   }
   await writeUploadDesignation(dir, d)
+  await logProjectActivity(ref, { action: 'upload', version, summary: `업로드용 버전 지정: v${version}` })
   return d
 }
 
@@ -93,5 +97,6 @@ export async function clearUploadVersion(ref: string, o: { force?: boolean } = {
   const file = uploadPath(dir)
   if (!existsSync(file)) return false
   await rm(file, { force: true })
+  await logProjectActivity(ref, { action: 'upload', summary: '업로드용 버전 지정 해제' })
   return true
 }

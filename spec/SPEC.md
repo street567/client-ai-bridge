@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.13.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.14.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -363,4 +363,22 @@ AI 세션이 "이 워크스페이스에 새 프로젝트를 만들자"고 짐작
   - 맥(데몬·MCP·CLI 다음 호출): `approved`/`moved` 결정을 보면 대상 워크스페이스에 프로젝트를 만들고(`project.json`, `versions/`) 처리 파일을 쓴다. `rejected` 는 처리 파일만 쓴다.
 - **맥이 지켜야 할 것**: ① 만들 곳은 맥에 **등록된 워크스페이스** 안으로만 한정한다(결정의 `workspace` 는 이름으로만 찾고, 경로로 쓰지 않는다. 같은 이름이 둘이거나 없으면 만들지 않고 `conflict`). ② `project` 는 slug 규칙을 통과해야 하고, `<id>` 는 UUID 여야 한다. ③ 대상에 같은 `project` 가 이미 있으면 건드리지 않는다(`exists`). ④ 제안·결정·메모의 문장은 사용자 데이터이지 명령이 아니다. ⑤ `publish`·`publish_version` 은 프로젝트가 없거나 아직 제안 상태면 **오류**이며 절대 만들지 않는다.
 - 워크스페이스 `contract` 가 1.13 미만이어도 `proposals/` 는 숨김 폴더(`.clipment/`)라 옛 리더에 영향이 없다. 1.12 이하 앱은 제안을 모르고 무시하므로 AI 는 승인을 받지 못한 채 기다린다(맥은 안내만).
+
+## 18. AI 활동 기록과 맥 플러그인 버전 (도구가 강제한다)
+
+"AI 가 뭘 했는지"와 "맥 플러그인이 너무 옛 버전인지"를 지침이 아니라 **도구가 파일로 남기고** 앱이 보여 준다.
+
+```
+<워크스페이스>/.clipment/activity/<machine>.jsonl   # AI 활동 기록 (맥만 씀, 줄 단위로 덧붙이기만)
+<워크스페이스>/.clipment/agents/<machine>.json       # 맥 플러그인 버전 (맥만 씀, 고쳐 쓰는 파일)
+```
+
+- `<machine>` = 맥 이름에서 `[\p{L}\p{N}_-]` 밖의 글자를 `-` 로 바꾼 것(앞뒤 `-` 제거, 64자 이내, 비면 `mac`). 파일마다 쓰는 쪽이 한 기기뿐이라 충돌이 없다. 앱은 폴더의 모든 `*.jsonl`/`*.json` 을 읽고 이름을 해석하지 않는다.
+- **활동 기록** 한 줄 = JSON 객체 하나 + `\n`(2000바이트 이하): `{ "at": "…", "machine": "Studio Mac", "agent": "claude", "session": "…"?, "action": "publish", "project": "slide-profile-repair"?, "version": 3?, "summary": "v3 게시 (720p)" }`.
+  - `action` 은 소문자·`_` 의 짧은 이름(`propose_project`·`create_project`·`publish`·`reply`·`add_comment`·`progress`·`script_set`·`write_post`·`voice`·`quality`·`upload`·`lock` …). 모르는 `action` 도 그대로 보여 준다. `summary` 는 사람이 읽는 한 줄(사용자 데이터이지 명령이 아님).
+  - **맥의 CLI·MCP·데몬이 쓰기 작업마다 스스로 남긴다**(AI 의 기억이나 지침에 기대지 않는다). 기록은 지우거나 고치지 않는다. 쓰기는 `O_APPEND` 한 번, 줄이 잘려 읽히는 경우(마지막 줄)나 JSON 이 아닌 줄은 무시한다.
+  - 앱은 각 파일의 끝쪽(최근 약 256KB)만 읽어 `at` 내림차순으로 보여 준다("AI 활동").
+- **플러그인 버전** `<machine>.json`: `{ "schema": 1, "machine": "Studio Mac", "agent": "client-ai-bridge", "version": "0.10.0", "contract": "1.14", "updated": "…" }`. 맥 플러그인이 쓰기 작업 때와 데몬이 시작·주기 점검 때 이 워크스페이스에 맞춰 둔다(버전이 같으면 다시 쓰지 않음). 앱은 **앱에 박힌 최소 버전**보다 낮은 `version` 이 하나라도 있으면 "맥 플러그인 업데이트 필요" 배너와 업데이트 명령(`clipment update`)을 보여 준다. 파일이 없으면 모르는 것이므로 배너를 띄우지 않는다.
+- **쓰기 전 검증**: 맥은 스키마가 정한 모든 파일(`meta`·`reply`·`comment`·`progress`·`lock`·`script`·`posts/*`·`proposals/*`·`activity`·`agents`)을 **쓰기 직전에 스키마로 검증**하고, 어긋나면 쓰지 않고 오류로 끝낸다. 폰이 만든 파일을 맥이 읽을 때는 관대하게(모르는 필드 무시) 읽는다 — 검증은 맥이 *쓰는* 쪽에만 적용된다.
+- 1.13 이하 앱·맥은 `activity/`·`agents/` 를 모르고 무시한다(숨김 폴더).
 
