@@ -9,7 +9,7 @@ import { loadConfig, pathAllowed, type Config } from './config.ts'
 import { formatSessionStart, formatStop, normalizeInput, resolveAgent } from './core/agent.ts'
 import { checkMine, loadBoard, refreshTaken, scanAvailable } from './core/delegate.ts'
 import { displayAgent } from './core/agent.ts'
-import { closeAnswered, currentCardId, dropTaken, emit, ensureCard, ensureSessionCard, needsHuman, newCtx, queueNotice, sessionCardId, setNow, setTitle, touchWorking, type Ctx } from './core/board.ts'
+import { closeAnswered, currentCardId, dropTaken, emit, ensureCard, ensureSessionCard, needsHuman, newCtx, queueNotice, refreshActor, sessionCardId, setNow, setTitle, touchWorking, type Ctx } from './core/board.ts'
 import { claim, collectPending, renderForStop } from './core/deliver.ts'
 import { autoDone, deliverRequests } from './core/requests.ts'
 import { isSessionId } from './core/ids.ts'
@@ -399,7 +399,7 @@ async function run(cfg: Config, rawInput: any, agent: string): Promise<string | 
     if (st.boardId !== cfg.board || (st.root && st.root !== cfg.root)) Object.assign(st, newSessionState(sid, cfg.board, st.name))
     st.root = cfg.root
     st.agent = agent
-    const ctx = newCtx(cfg, store, st)
+    const ctx = newCtx(cfg, store, st, `hook:${ev}`)
     if (!st.inited) {
       store.init()
       const id = resolveIdentity(ctx, input.cwd)
@@ -410,6 +410,7 @@ async function run(cfg: Config, rawInput: any, agent: string): Promise<string | 
       if (ev === 'SessionStart') await claimLaneFor(ctx, true) // 같은 세션 재개(resume)도 가장 새로운 세션
       else checkSuperseded(st)
     }
+    refreshActor(ctx) // 컴퓨터 이름·레인이 정해진 뒤의 활동 기록 주체
     try {
       switch (ev) {
         case 'SessionStart': {

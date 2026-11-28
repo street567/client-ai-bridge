@@ -1,0 +1,34 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "proposal-decision",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "decision",
+  "created"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-f-]{8,64}$"
+  },
+  "decision": {
+   "enum": [
+    "approve",
+    "reject"
+   ]
+  },
+  "authorName": {
+   "type": "string",
+   "maxLength": 40
+  },
+  "created": {
+   "type": "string"
+  }
+ },
+ "additionalProperties": true
+}

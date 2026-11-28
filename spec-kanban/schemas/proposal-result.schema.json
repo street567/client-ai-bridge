@@ -1,0 +1,39 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "proposal-result",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "status",
+  "created"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-f-]{8,64}$"
+  },
+  "status": {
+   "enum": [
+    "executed",
+    "failed",
+    "expired"
+   ]
+  },
+  "detail": {
+   "type": "string",
+   "maxLength": 200
+  },
+  "machine": {
+   "type": "string",
+   "maxLength": 40
+  },
+  "created": {
+   "type": "string"
+  }
+ },
+ "additionalProperties": true
+}

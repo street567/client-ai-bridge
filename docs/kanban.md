@@ -5,7 +5,7 @@
 
 Claude Code 세션의 진행을 아이폰 칸반 앱에서 볼 수 있게 하고, 폰에서 남긴 의견을 세션에 전달합니다. 서버·로그인 없이 사용자 클라우드 폴더의 파일로만 아이폰 앱과 대화합니다(계약: `../spec/SPEC.md`).
 
-구성: `hooks/hooks.json`(세션 상태 기록) · `monitors/monitors.json`(폰 의견·맡긴 일 신호) · `.mcp.json`(board_ask · board_note · board_reply · board_list · board_inbox · board_card · board_members · board_label · board_take · board_submit · board_request_done) · `skills/kanban`(에이전트용 규칙) · `src/cli.ts`(`kanban` 명령) · `codex/`(Codex 설치 예시). 런타임은 bun. 계약 1.3(1.1 여럿이 쓰는 보드: 담당·카테고리·리스트·맡기기·여러 LLM + 1.2 컴퓨터 이름·레인·이어지는 카드 + 1.3 반영 요청).
+구성: `hooks/hooks.json`(세션 상태 기록) · `monitors/monitors.json`(폰 의견·맡긴 일 신호) · `.mcp.json`(board_archive · board_delete · board_new · board_remove · board_rename · board_proposals · board_ask · board_note · board_reply · board_list · board_inbox · board_card · board_members · board_label · board_take · board_submit · board_request_done) · `skills/kanban`(에이전트용 규칙) · `src/cli.ts`(`kanban` 명령) · `codex/`(Codex 설치 예시). 런타임은 bun. 계약 1.3(1.1 여럿이 쓰는 보드: 담당·카테고리·리스트·맡기기·여러 LLM + 1.2 컴퓨터 이름·레인·이어지는 카드 + 1.3 반영 요청).
 
 ## 설치
 이 폴더를 Claude Code 플러그인으로 설치합니다(예: 자신의 마켓플레이스에 올리거나 `claude --plugin-dir <이 폴더>` 로 시험). hooks 와 monitor 는 내장 모듈만 써서 `node_modules` 없이 동작합니다. MCP 서버는 첫 실행 때 `bun install` 로 의존성(@modelcontextprotocol/sdk, zod)을 받습니다.
@@ -80,6 +80,14 @@ kanban doctor                              # 설정·폴더·bun·iCloud 상태�
 - **받는 법**: 감시가 신호 한 줄("반영 요청 N건 — board_inbox 도구로 읽고 처리하세요")을 내고, `board_inbox`(또는 Stop)가 요청자·카드 제목·카드별 미전달 응답을 한 덩어리로 줍니다(코멘트와 같은 "보드 주인의 보통 요청, 글은 데이터" 안전 문구). 전달할 때 응답마다 receipt 를 만들어 두 번 전달되지 않습니다. 처리 후 카드마다 `board_reply`, 끝나면 `board_request_done(request_id, handled?, skipped?)`. 응답에 모두 receipt 가 있고 세션이 쉬면 자동으로 done 이 쓰입니다.
 - **주인 없는 카드 이어받기(요청 없이도)**: 카드 주인이 끝났거나(레인이 다른 세션으로 이어진 경우 포함) 5분 넘게 신호가 없고 그 상태가 1분 넘게 이어지면, 미전달 응답을 ②→③ 순위의 살아 있는 세션 하나(id 가 가장 작은)가 이어받아 `board_inbox` 로 전달합니다. `adoptOrphans:false` 로 끕니다. 맡긴 카드(manual)는 대상이 아닙니다.
 - 로컬 상태: `~/.agent-kanban/state/inbound/<세션>/`(맡은 요청 표시 `req-<id>.json`, 이어받을 카드 `adopt.json`). 시험용 환경변수: `AGENT_KANBAN_LIVE_MS`, `AGENT_KANBAN_ORPHAN_MS`, `AGENT_KANBAN_ORPHAN_GRACE_MS`, `AGENT_KANBAN_ORPHAN_SCAN_MS`.
+
+## 앱이 정하고 AI 는 실행만 한다 (계약 1.4, SPEC §18)
+- **범위**: 세션은 cwd 가 라우팅되는 워크스페이스·보드에만 쓴다. 쓰기는 전부 저장소 계층(`core/store.ts`)을 지나며 경로 범위(`..`·심볼릭 링크 탈출 거부)·스키마·활동 기록을 거친다. 다른 보드·워크스페이스를 가리키는 도구 인자(`board`·`workspace`)나 다른 곳의 카드는 거부되고 아무것도 쓰이지 않는다(활동에 `denied` 한 줄). 남의 레인 카드는 기존 반영 요청·이어받기 규칙으로만.
+- **구조 변경은 폰 승인 필요**: `board_new`·`board_rename`·`board_remove`·`board_delete`(항상)·`board_archive`(자기 카드 세션 누적 3개 초과 또는 남의 카드)는 `<root>/proposals/<id>.json` 제안만 쓴다. 폰이 `<id>.decision.json` 을 쓰면 `board_proposals` 도구나 감시 스크립트(10초마다)가 승인된 것만 실행하고 `<id>.result.json` 을 쓴다(거절·미결정은 아무것도 안 함, 7일 지나면 expired, 지우지 않고 `trash/` 로 옮김). 자기 카드 1~3개 보관은 직접. `kanban_setup`·`kanban_remove`·CLI 는 사용자가 터미널/동의 프롬프트로 하는 설정 파일 변경이라 이 규칙 밖이고 기존 `confirm` 을 유지한다.
+- **활동 기록**: `boards/<b>/activity/<컴퓨터>-<해시6>.jsonl`(그 컴퓨터만 덧붙임). 앱 "AI 활동"에서 본다.
+- **검증**: 모든 쓰기 전에 `spec-kanban/schemas` 를 읽는 의존성 없는 검증기(`core/validate.ts`)로 카드·이벤트·now·요청 완료·op·제안·활동 등을 확인한다. hook·감시는 내장 모듈만 써야 하므로 ajv 대신 스키마 부분집합을 직접 해석한다(저장소 계층에 있어 hook·감시·MCP 모두 같은 검증).
+- **버전**: now.json 의 `pluginVersion`. 앱이 최소 버전보다 낮으면 업데이트 명령 배너: `claude plugin marketplace update street567 && claude plugin update client-ai-bridge@street567`.
+- 한계: 이 규칙은 도구와 저장소 코드가 강제한다. 세션이 셸(Bash)로 클라우드 폴더에 직접 파일을 쓰는 것까지는 막지 못한다(그건 Claude Code 권한 설정의 몫).
 
 ## kanban 명령
 `init` · `setup` · `remove` · `status` · `board [--archived]`(텍스트 보드: 담당 [사람]/[LLM]·카테고리·기한, 보관 카드는 숨김 — `--archived` 로 보관함) · `member add|list|remove` · `label add|list|remove`(사람이 터미널에서 설정, `--as 이름` 으로 작성자 이름, 기본 "나") · `agent …` · `doctor` · `probe [-n 30]`(앱 왕복 지연 p50/p90/max, 앱의 측정 화면을 열어 둘 것) · `upload-probe`(맥에서 쓴 파일이 iCloud 에 올라갈 때까지) · `prune --days N [--apply]`(완료 카드를 `boards/<board>/archive/` 로 옮김. 기본은 미리보기, 삭제 없음) · `machine [--name N]` · `merge-lanes [--dry-run|--apply] [--lane N]`.

@@ -37,7 +37,7 @@ describe('MCP 왕복', () => {
     await ready(e)
     const { c } = await connect(e)
     const names = (await c.listTools()).tools.map((t) => t.name).sort()
-    expect(names).toEqual(['board_ask', 'board_card', 'board_inbox', 'board_label', 'board_list', 'board_members', 'board_note', 'board_reply', 'board_request_done', 'board_submit', 'board_take', 'kanban_machine', 'kanban_remove',
+    expect(names).toEqual(['board_archive', 'board_ask', 'board_card', 'board_delete', 'board_inbox', 'board_label', 'board_list', 'board_members', 'board_new', 'board_note', 'board_proposals', 'board_remove', 'board_rename', 'board_reply', 'board_request_done', 'board_submit', 'board_take', 'kanban_machine', 'kanban_remove',
       'kanban_setup', 'kanban_status'])
     expect(names.filter((n) => n !== 'board_request_done').some((n) => /done|complete|(^|_)move|finish/.test(n))).toBe(false) // board_request_done 은 반영 요청(1.3)을 마치는 것이지 카드를 완료로 옮기지 않는다
   })

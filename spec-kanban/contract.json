@@ -1,23 +1,27 @@
 {
-  "version": "1.3.0",
-  "minReaderMajor": 1,
-  "files": {
-    "kanban": "schemas/kanban.schema.json",
-    "board": "schemas/board.schema.json",
-    "session": "schemas/session.schema.json",
-    "now": "schemas/now.schema.json",
-    "card": "schemas/card.schema.json",
-    "event": "schemas/event.schema.json",
-    "comment": "schemas/comment.schema.json",
-    "action": "schemas/action.schema.json",
-    "receipt": "schemas/receipt.schema.json",
-    "probe": "schemas/probe.schema.json",
-    "probeEcho": "schemas/probe-echo.schema.json",
-    "op": "schemas/op.schema.json",
-    "boardOp": "schemas/board-op.schema.json",
-    "take": "schemas/take.schema.json",
-    "request": "schemas/request.schema.json",
-    "requestTaken": "schemas/request-taken.schema.json",
-    "requestDone": "schemas/request-done.schema.json"
-  }
+ "version": "1.4.0",
+ "minReaderMajor": 1,
+ "files": {
+  "kanban": "schemas/kanban.schema.json",
+  "board": "schemas/board.schema.json",
+  "session": "schemas/session.schema.json",
+  "now": "schemas/now.schema.json",
+  "card": "schemas/card.schema.json",
+  "event": "schemas/event.schema.json",
+  "comment": "schemas/comment.schema.json",
+  "action": "schemas/action.schema.json",
+  "receipt": "schemas/receipt.schema.json",
+  "probe": "schemas/probe.schema.json",
+  "probeEcho": "schemas/probe-echo.schema.json",
+  "op": "schemas/op.schema.json",
+  "boardOp": "schemas/board-op.schema.json",
+  "take": "schemas/take.schema.json",
+  "request": "schemas/request.schema.json",
+  "requestTaken": "schemas/request-taken.schema.json",
+  "requestDone": "schemas/request-done.schema.json",
+  "proposal": "schemas/proposal.schema.json",
+  "proposalDecision": "schemas/proposal-decision.schema.json",
+  "proposalResult": "schemas/proposal-result.schema.json",
+  "activity": "schemas/activity.schema.json"
+ }
 }

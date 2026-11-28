@@ -41,6 +41,7 @@ export interface Board {
   lists: Map<string, ListDef>
   ranks: Map<string, number>
   defaultHuman?: string
+  title?: string // 1.4: 보드 이름 바꾸기 op
 }
 export interface Check {
   id: string
@@ -85,6 +86,7 @@ function keyShapeOk(key: string): boolean {
 }
 export function validBoardKey(key: string, v: unknown): boolean {
   if (key === 'defaultHuman') return v === null || isKeyId(v)
+  if (key === 'title') return isStr(v, 1, 60) // 1.4: 보드 이름 바꾸기(승인된 제안만 쓴다)
   if (key.startsWith('rank.')) return /^[A-Za-z0-9-]{1,64}$/.test(key.slice(5)) && (v === null || isNum(v))
   if (!keyShapeOk(key)) return false
   if (key.startsWith('member.')) {
@@ -152,6 +154,8 @@ export function boardState(ops: OpRec[]): Board {
     const id = i < 0 ? '' : k.slice(i + 1)
     if (kind === 'defaultHuman') {
       if (typeof v === 'string') b.defaultHuman = v
+    } else if (k === 'title') {
+      if (typeof v === 'string') b.title = v
     } else if (kind === 'member' && v) {
       const x = v as any
       b.members.set(id, { id, name: x.name, kind: x.kind, ...(x.agent !== undefined ? { agent: x.agent } : {}), ...(x.project ? { project: x.project } : {}), ...(x.color !== undefined ? { color: x.color } : {}), ...(x.rank !== undefined ? { rank: x.rank } : {}) })

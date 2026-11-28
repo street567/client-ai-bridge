@@ -1,0 +1,97 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "proposal",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "kind",
+  "board",
+  "summary",
+  "created"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-f-]{8,64}$"
+  },
+  "kind": {
+   "enum": [
+    "board_create",
+    "board_rename",
+    "board_remove",
+    "cards_archive",
+    "cards_delete"
+   ]
+  },
+  "board": {
+   "type": "string",
+   "pattern": "^[a-z0-9-]{1,32}$"
+  },
+  "newBoard": {
+   "type": "object",
+   "required": [
+    "id",
+    "title"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9-]{1,32}$"
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    }
+   }
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 60
+  },
+  "cardIds": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^[0-9a-f-]{8,64}$"
+   },
+   "minItems": 1,
+   "maxItems": 200
+  },
+  "summary": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 200
+  },
+  "by": {
+   "type": "object",
+   "properties": {
+    "session": {
+     "type": "string"
+    },
+    "machine": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "lane": {
+     "type": "string"
+    },
+    "agentKey": {
+     "type": "string"
+    },
+    "agent": {
+     "type": "string"
+    }
+   }
+  },
+  "created": {
+   "type": "string"
+  }
+ },
+ "additionalProperties": true
+}

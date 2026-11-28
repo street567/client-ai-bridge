@@ -72,7 +72,7 @@ describe('카드 흐름', () => {
     expect(s.card.title).toBe('로그인 화면 고쳐 줘')
     expect(s.derived.list).toBe('working')
     expect(readJ(join(e.root, 'boards/main/sessions', SID, 'session.json')).name).toBe('proj')
-    expect(readJ(join(e.root, 'kanban.json')).contract).toBe('1.3')
+    expect(readJ(join(e.root, 'kanban.json')).contract).toBe('1.4')
   })
   test('새 사람 입력은 제목을 바꾸고, 짧은 답("ㅇㅇ")은 제목 유지', async () => {
     const e = setup({})
@@ -480,7 +480,8 @@ describe('동시성·개인정보·스키마·속도', () => {
         if (n.isDirectory()) walk(p)
         else {
           expect(n.name.includes('.tmp')).toBe(false)
-          JSON.parse(readFileSync(p, 'utf8'))
+          if (n.name.endsWith('.jsonl')) readFileSync(p, 'utf8').split('\n').filter(Boolean).forEach((l) => JSON.parse(l))
+          else JSON.parse(readFileSync(p, 'utf8'))
         }
       }
     }

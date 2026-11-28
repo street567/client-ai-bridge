@@ -1,6 +1,6 @@
 # 에이전트 칸반 폴더 계약 (맥 플러그인 ↔ iPhone 앱)
 
-**계약 버전 1.3.0** (`spec/contract.json` 과 같아야 함)
+**계약 버전 1.4.0** (`spec/contract.json` 과 같아야 함)
 
 서버·로그인 없음. 두 쪽은 **사용자 클라우드 폴더의 파일로만** 대화한다. 이 문서가 두 구현의 유일한 계약이다.
 기존 클립멘트 계약(`../clip-review/spec/SPEC.md`)의 규칙을 그대로 따른다(§1). 원래 PRD 와 다른 점과 이유는 `docs/기존구조-비교.md`.
@@ -10,7 +10,7 @@
 - 아이폰은 폴더 선택기로 같은 폴더를 고르고 보안 범위 북마크로 저장한다(iCloud entitlement 불필요, 나중에 다른 클라우드도 가능).
 
 ## 1. 공통 규칙
-- **불변**: 파일은 한 번 쓰고 고치지 않는다. 상태 변화는 새 파일로. 예외는 §3 `now.json` 하나(그 세션을 돌리는 맥만 쓴다 — 쓰는 쪽이 항상 하나).
+- **불변**: 파일은 한 번 쓰고 고치지 않는다. 상태 변화는 새 파일로. 예외는 §3 `now.json`(그 세션을 돌리는 맥만 쓴다 — 쓰는 쪽이 항상 하나)과 §18.3 활동 기록 `activity/<컴퓨터>.jsonl`(그 컴퓨터만 줄 끝에 덧붙인다 — 쓰는 쪽이 항상 하나).
 - 쓰기: 같은 폴더 `.<name>.tmp` 에 쓰고 rename. 이미 있으면 실패(덮어쓰지 않음).
 - 읽기: `.name.icloud` 자리표시자·dataless 는 내려받기를 요청하고 이번엔 건너뛴다. 점으로 시작하는 파일 무시. 깨진 JSON 은 없는 것으로 보고 다음에 다시.
 - 모르는 필드·모르는 `type` 은 무시. 시각은 ISO 8601 UTC 밀리초(`2026-11-25T01:23:45.678Z`). 순서는 `created`(같으면 id).
@@ -21,7 +21,7 @@
 ## 2. 구조
 ```
 <root>/
-  kanban.json                                  # {schema,contract:"1.0"|"1.1"|"1.2"|"1.3",name,created} 불변(리더는 MAJOR 만 본다 §10)
+  kanban.json                                  # {schema,contract:"1.0"|"1.1"|"1.2"|"1.3"|"1.4",name,created} 불변(리더는 MAJOR 만 본다 §10)
   boards/<boardId>/                            # 기본 "main" ([a-z0-9-]{1,32})
     board.json                                 # {schema,id,title,created}
     ops/<opId>.json                            # 보드 설정 변경 (1.1, §11)
@@ -37,6 +37,10 @@
     requests/<id>.json                         # 앱만, 불변: 반영 요청 (1.3, §17)
     requests/<id>.taken.json                   # 맥만, 배타 생성: 어느 세션이 맡았나 (1.3, §17)
     requests/<id>.done.json                    # 맥만, 한 번: 다 했다 (1.3, §17)
+    activity/<컴퓨터>.jsonl                     # 맥만, 컴퓨터마다 파일 하나, 줄 끝에만 덧붙임: AI 활동 기록 (1.4, §18.3)
+  proposals/<id>.json                          # 맥만, 불변: 구조 변경 제안 (1.4, §18) — 보드가 아니라 루트 아래
+  proposals/<id>.decision.json                 # 앱만, 배타 생성: 승인/거절 (1.4, §18)
+  proposals/<id>.result.json                   # 맥만, 한 번: 실행 결과 (1.4, §18)
   probes/<id>.json, probes/<id>.echo.json      # 지연 측정 (§9)
 ```
 - `kind`: `session`(세션마다 하나, "이 세션이 지금 하는 일") · `task`(LLM 의 Task 하나) · `ask`(에이전트가 board_ask 로 연 사람 차례) · `manual`(1.1: 사람이 앱에서, 또는 에이전트가 board_card 로 만든 카드. `sessionId` 없음(에이전트가 만들면 있음), `cardId` 는 무작위 UUID, `by` 있음 §11).
@@ -44,8 +48,9 @@
 
 ## 3. now.json (지금 하는 일)
 ```json
-{ "schema":1, "sessionId":"…", "state":"working", "cardId":"…", "summary":"파일 고치는 중: Player.swift", "tool":"Edit", "ts":"…", "aliveAt":"…" }
+{ "schema":1, "sessionId":"…", "state":"working", "cardId":"…", "summary":"파일 고치는 중: Player.swift", "tool":"Edit", "ts":"…", "aliveAt":"…", "pluginVersion":"0.10.0" }
 ```
+- `pluginVersion`(1.4, 선택): 이 now.json 을 쓴 맥 플러그인의 버전. 앱은 최소 버전(앱 상수)보다 낮거나 없으면 "플러그인 업데이트" 배너를 보인다(§18.5).
 - `state`: `working` | `idle` | `ended`. 도구 호출마다 갱신하되 최소 간격 5초(상태가 바뀌면 즉시). `aliveAt` 은 감시 스크립트가 1분마다 갱신한다(1.3 전에는 5분. "살아 있는 세션" §17 은 2분 안).
 - 카드의 "지금 하는 일" = 그 카드가 `AI 작업 중`이고 세션 now.json 의 `cardId` 가 그 카드일 때 `summary`. 아니면 마지막 progress 이벤트의 `summary`.
 - 1.2: 새 세션이 레인을 이어받으면 맥이 이전 세션의 now.json 을 `state:"ended"` + `replacedBy`(새 세션 id)로 고쳐 쓴다(같은 맥이 도는 세션이라 "쓰는 쪽이 하나"를 지킨다).
@@ -103,6 +108,7 @@ Bash=입력의 `description`(없으면 "명령 실행") · Read/Edit/Write/Noteb
 맥이 `probes/<id>.json` `{schema,id,n,sentAt}` 를 쓰고, 앱(측정 화면이 열려 있을 때)이 보이는 즉시 `probes/<id>.echo.json` `{schema,id,seenAt}` 를 쓴다. 맥은 자기 시계로 왕복을 잰다(시계 차이와 무관).
 
 ## 10. 버전
+- 1.4.0 (2026-11-28): 앱이 정하고 AI 는 실행만 한다(§18). 구조 변경 제안·결정·결과(`proposals/`), AI 활동 기록(`boards/<b>/activity/<컴퓨터>.jsonl`), now.json `pluginVersion`, 보드 열쇠 `title`(이름 바꾸기) 추가뿐이다. 옛 앱은 `proposals/`·`activity/` 를 모르므로 무시하고, 옛 맥 플러그인은 제안 없이 옛 방식으로 동작한다(앱은 pluginVersion 이 낮거나 없으면 배너로 알린다). `kanban.json` 의 `contract` 는 새 폴더가 "1.4" 로 쓴다.
 - 1.3.0 (2026-11-28): 반영 요청(§17). 폴더 `requests/` 와 파일 `<id>.json`·`<id>.taken.json`·`<id>.done.json`, 설정 `adoptOrphans`(맥), 주인 없는 카드 이어받기 추가뿐이다. 옛 앱·옛 맥은 `requests/` 를 모르므로 그대로 동작한다(옛 맥은 요청을 맡지 않는다). `kanban.json` 의 `contract` 는 새 폴더가 "1.3" 으로 쓴다.
 - 1.2.0 (2026-11-27): 컴퓨터 이름·레인·이어지는 세션 카드(§16). 선택 필드 `machine`·`lane`·`agentKey`(session.json), `agentKey`·`lane`·`machine`(card.json), `from`(event), `replacedBy`(now.json)와 이벤트 type `replaced` 추가뿐이다. 1.1 리더는 모르는 필드·type 을 무시하므로 그대로 읽는다. `kanban.json` 의 `contract` 는 새로 만드는 폴더가 "1.2" 로 쓰고(옛 폴더는 불변이라 "1.0"/"1.1" 그대로) 리더는 MAJOR 만 비교하므로 1.2 폴더도 1.x 리더가 읽기 전용으로 바뀌지 않는다.
 - 1.1.0 (2026-11-25): 담당자(사람·LLM 여럿)·카테고리·리스트 설정·직접 순서·사람 카드·여러 LLM. 전부 추가뿐이라 1.0 폴더를 그대로 읽는다.
@@ -144,6 +150,7 @@ Bash=입력의 `description`(없으면 "명령 실행") · Read/Edit/Write/Noteb
 | `list.<listId>` | `{"title":글 1~20,"base":"waiting"\|"working"\|"mine"\|"done","rank":수}` |
 | `rank.<cardId>` | 수 (§13) |
 | `defaultHuman` | memberId (담당이 안 정해진 사람 차례의 담당) |
+| `title` | 글 1~60 (1.4: 보드 이름 바꾸기, `board.json` 의 `title` 보다 우선. §18.2) |
 - `memberId`·`labelId`·`listId`·`itemId`: `[a-z0-9-]{1,64}`. `수` 는 유한한 실수. 카테고리의 `assignees` = 기본 담당: 앱·맥이 **manual 카드에 카테고리를 붙일 때 담당이 한 명도 없으면** 그 담당을 같은 op 에 함께 쓴다(읽을 때 끼워 넣지 않는다).
 
 ## 12. 담당 (누가 하나)
@@ -248,3 +255,42 @@ Bash=입력의 `description`(없으면 "명령 실행") · Read/Edit/Write/Noteb
 2. 요청 상태 읽기: `.taken.json`·`.done.json` 을 확인해 기다림/맡음/끝을 보여 준다. 이 폴더의 파일은 앱이 **지우거나 고치지 않는다**(불변).
 3. 대상 목록: §17.2.
 4. 클라우드 동기화: `requests/` 는 다른 폴더와 같은 규칙. Google Drive 처럼 하위 폴더가 만들어지지 않았을 수 있으니 첫 요청에서 `requests/` 폴더를 만든다(이미 있으면 재사용). `.taken`/`.done` 은 맥이 쓰므로 앱은 폴더를 **주기적으로 다시 나열**한다(요청이 열려 있는 동안 몇 초~수십 초 간격).
+
+# 1.4 — 앱이 정하고 AI 는 실행만 한다
+
+원칙: **구조를 바꾸는 결정은 폰의 사람이 한다. AI 세션은 제안만 쓰고, 맥은 승인된 것만 실행한다.** 이 규칙은 지침 문구가 아니라 도구(쓰기 경로)와 테스트가 강제한다.
+
+## 18. 범위 · 제안 · 활동 · 검증 · 버전
+
+### 18.1 범위 (맥, 세션 쓰기)
+- 세션은 **자기 cwd 가 라우팅되는 워크스페이스(설정 `workspaces[]` + `includePaths`, 라우팅은 docs 의 규칙)의 root · 보드**에만 쓴다. 맥의 모든 클라우드 쓰기는 한 곳(저장소 계층)을 지나며, 그곳이 ① 쓸 경로가 그 보드 폴더(또는 §18.2 의 `<root>/proposals/`) 안인지(`..`·절대 경로·심볼릭 링크 탈출 거부) ② 쓸 파일이 스키마에 맞는지(§18.4) 를 확인한 뒤에만 쓴다. 틀리면 **아무것도 쓰지 않고 오류**(활동 기록에 `denied` 한 줄만 남는다).
+- 도구 인자가 다른 보드·워크스페이스를 가리키면(`board`/`workspace` 인자 또는 다른 보드의 카드) 거부. id 는 §1 의 모양만 허용(경로 탈출 방지). 세션 cwd 가 더 이상 그 워크스페이스로 라우팅되지 않으면 쓰지 않는다.
+- 다른 레인·세션이 주인인 카드에는 §8(전달)·§17(반영 요청·주인 없는 카드 이어받기)의 기존 규칙으로만 쓴다.
+
+### 18.2 구조 변경 제안 (폰이 승인해야 실행)
+다음은 세션이 **직접 하지 못하고 제안만 쓴다**: 보드 만들기·이름 바꾸기·지우기, 카드 한꺼번에 보관(4개 이상), 카드 지우기(1개라도). 자기 카드 1~3개 보관은 직접(§11 `archived`).
+- **제안(맥, 불변)** `<root>/proposals/<id>.json` (워크스페이스 단위 — 새 보드는 보드 폴더가 아직 없으므로 모든 종류를 한곳에 둔다. 앱은 보드별로 `board` 필드로 거른다)
+  ```json
+  { "schema":1, "id":"<uuid>", "kind":"cards_archive", "board":"main", "cardIds":["…"], "summary":"끝난 카드 4개 보관",
+    "by":{"session":"…","machine":"…","lane":"…","agentKey":"…","agent":"claude"}, "created":"…" }
+  ```
+  `kind` 와 필드: `board_create`(`newBoard:{id,title}`) · `board_rename`(`title`) · `board_remove` · `cards_archive`(`cardIds` 1~200 — 세션이 자기 카드를 직접 보관할 수 있는 몫은 세션 누적 3개까지라 보통 4개 이상이지만, 누적을 넘긴 1~3개도 제안이 된다) · `cards_delete`(`cardIds` 1~200). `board` = 제안한 세션의 보드(rename·remove 와 카드 대상은 그 보드뿐). `summary` ≤200자(앱이 보여 주는 한 줄).
+- **결정(앱, 배타 생성)** `proposals/<id>.decision.json` `{schema,id,decision:"approve"|"reject",authorName?,created}`. 먼저 쓴 쪽이 이기고 바꾸지 않는다.
+- **결과(맥, 한 번)** `proposals/<id>.result.json` `{schema,id,status:"executed"|"failed"|"expired",detail?,machine?,created}`.
+- 상태(앱): 결과 있음 → 결과 상태 · 결정 `reject` → 거절됨 · 결정 `approve` → 승인(실행 대기) · 결정 없음 → 승인 대기. 결과는 `failed`/`expired` 도 정상 상태다.
+- **실행(맥, 감시 스크립트/도구)**: `approve` 결정이 있고 결과가 없고 제안이 7일 안일 때만, 제안 파일의 내용 그대로 실행한다. 결정 없음·거절은 아무것도 하지 않는다. 7일 지난 승인 대기는 `expired` 결과만 쓴다. 실행은 되돌릴 수 있게 한다(지우지 않음): `board_create`=`boards/<newBoard.id>/board.json` 만들기(이미 있으면 failed) · `board_rename`=보드 열쇠 `title`(§11) · `board_remove`=`boards/<b>` 를 `<root>/trash/<b>-<시각>/` 로 옮김 · `cards_archive`=카드 열쇠 `archived:true` · `cards_delete`=카드 폴더를 `boards/<b>/trash/<cardId>/` 로 옮김. 겹쳐 실행해도 같은 결과가 되게(멱등) 한다.
+- 터미널에서 사용자가 직접 하는 `kanban_setup`·`kanban_remove`·`kanban remove`(설정 파일만 바꾸고 폴더·파일을 지우지 않음)는 이 규칙 밖이다: 사용자 동의(`confirm`)를 받는 기존 방식을 유지한다.
+
+### 18.3 AI 활동 기록
+`boards/<b>/activity/<컴퓨터>.jsonl` — **그 컴퓨터만** 줄 끝에 덧붙인다(§1 의 불변 예외, 파일 이름은 컴퓨터 이름을 `[a-z0-9-]` 로 줄이고 machineId 해시 6자를 붙인 것). 줄마다 JSON 한 개:
+```json
+{ "schema":1, "at":"…", "machine":"맥미니", "agentKey":"…", "lane":"telegram", "session":"…", "tool":"board_card", "action":"card.create", "cardId":"…", "summary":"카드 만듦: 배포 확인" }
+```
+- **도구가 스스로 남긴다**(저장소 계층의 쓰기마다 한 줄 — 에이전트가 따로 부르지 않는다). 예외(너무 잦은 것): 살아 있음 갱신(`now.json`), `progress` 이벤트, 전달 receipt, session.json. 거부된 시도는 `action:"denied"`(요약에 이유).
+- `action` 예: `card.create` · `card.event` · `comment` · `card.op` · `card.archive` · `take` · `request.done` · `proposal.create` · `proposal.executed` · `denied`. `summary` 는 §1 의 비밀 줄이기를 거친다. 앱은 보드의 모든 `activity/*.jsonl` 을 합쳐 `at` 최신순으로 보여 준다(읽기만, 깨진 줄은 건너뜀).
+
+### 18.4 쓰기 전 검증 (맥)
+플러그인은 위 계약의 스키마(`schemas/*.json`)로 **쓰기 전에** 카드·이벤트·now·요청 완료·제안·활동 등을 검증하고, 틀리면 쓰지 않고 오류로 끝낸다. hook·감시 스크립트는 내장 모듈만 쓰므로 스키마 부분집합(type·required·enum·const·pattern·길이·properties·items·min/max)을 읽는 의존성 없는 검증기를 쓴다.
+
+### 18.5 플러그인 버전 확인
+맥 플러그인은 now.json 에 `pluginVersion` 을 쓴다(§3). 앱에는 "최소 플러그인 버전" 상수가 있고, 보드에 보이는 세션 중 `pluginVersion` 이 그보다 낮거나 없는 것이 있으면 배너로 업데이트 명령을 알려 준다: `claude plugin marketplace update street567 && claude plugin update client-ai-bridge@street567`. (앱 최소 버전은 1.4 를 아는 플러그인 0.10.0.)

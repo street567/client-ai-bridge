@@ -4,6 +4,7 @@
 import { join } from 'node:path'
 import { loadAllConfig, loadConfig, type Config } from './config.ts'
 import { bumpAlive, newCtx } from './core/board.ts'
+import { executeApproved } from './core/proposals.ts'
 import { evalAvailable, loadBoard } from './core/delegate.ts'
 import { delegSignalLine, pendingForCard, requestSignalLine, signalLine, type Pending } from './core/deliver.ts'
 import { readMarkers } from './core/inbound.ts'
@@ -17,6 +18,7 @@ import { memberForSession, signalsCard, type Board } from './core/team.ts'
 
 const MAX_SIGNALS = 3
 const RESIGNAL_MS = Number(process.env.AGENT_KANBAN_RESIGNAL_MS) || 10 * 60_000 // 환경변수는 테스트용
+const PROPOSALS_EVERY_MS = Number(process.env.AGENT_KANBAN_PROPOSALS_MS) || 10_000 // 환경변수는 테스트용
 const ALIVE_EVERY_MS = Number(process.env.AGENT_KANBAN_ALIVE_MS) || 60_000 // 환경변수는 테스트용. 1.3: 살아 있는 세션 = aliveAt 2분 안(§17)이라 1분마다
 
 function alive(pid: number): boolean {
@@ -56,6 +58,7 @@ async function main() {
   const pending = new Map<string, Pending[]>() // cardId → 미전달 항목
   const firstSeen = new Map<string, number>() // 항목 id → 처음 본 시각
   let lastAlive = Date.now()
+  let lastProposals = 0
   let busy = false
   let watcher: InboundWatcher | null = null
   const reqFollow = new Map<string, { key: string; n: number }>() // 맡은 반영 요청 → 남은 미전달 의견 수(카드 폴더 mtime 이 바뀔 때만 다시 센다)
@@ -272,6 +275,13 @@ async function main() {
         for (const id of dueCards) sig[id] = { count: (sig[id]?.count ?? 0) + 1, lastMs: now }
         writeReplace(sigFile(sid), sig)
         process.stdout.write(delegSignalLine(delegReady) + '\n')
+      }
+
+      // 2.5) 폰이 승인한 구조 변경 제안 실행(SPEC 1.4 §18.2). 10초마다. 결정 없음·거절은 아무것도 하지 않는다
+      if (now - lastProposals >= PROPOSALS_EVERY_MS) {
+        lastProposals = now
+        newCtx(cfg!, store, st!, 'monitor') // 활동 기록의 주체
+        try { executeApproved(store) } catch (e: any) { logLine('ERROR monitor proposals', String(e?.message ?? e)) }
       }
 
       // 3) aliveAt 은 5분마다
