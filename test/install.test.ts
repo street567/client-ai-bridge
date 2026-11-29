@@ -103,19 +103,19 @@ describe('install.sh --update (git 클론)', () => {
 })
 
 describe('install.sh 질문', () => {
-  test('--help 에 새 환경변수 설명, CLIPMENT_ASSUME_NO 설치 흐름은 자동 업데이트를 끈 채 둔다', () => {
+  test('--help 에 새 환경변수 설명, CLIPMENT_ASSUME_NO 설치 흐름은 자동 업데이트 설정을 건드리지 않는다(기본 켜짐)', () => {
     const help = spawnSync('bash', [join(REPO, 'install.sh'), '--help'], { encoding: 'utf8' }).stdout
     expect(help).toContain('CLIPMENT_LATEST_TAG')
     // 소스 체크: 질문 문구/기본값
     const src = readFileSync(join(REPO, 'install.sh'), 'utf8')
-    expect(src).toContain('자동 업데이트를 켤까요?'); expect(src).toContain('(기본 N)'); expect(src).toContain('릴리스 코드가 확인 없이')
+    expect(src).toContain('자동 업데이트를 끌까요?'); expect(src).toContain('(기본 N)'); expect(src).toContain('릴리스 코드가 확인 없이')
   })
-  test('전체 설치 흐름(CLIPMENT_ASSUME_NO)과 --yes 는 자동 업데이트를 켜지 않는다', () => {
+  test('전체 설치 흐름(CLIPMENT_ASSUME_NO)과 --yes 는 자동 업데이트 설정 파일을 쓰지 않는다(기본 켜짐)', () => {
     const r = remote([{ v: '0.4.0', tag: true }])
     const dir = app(r, 'v0.4.0')
     const home = join(r.base, 'home')
     const no = runUpdate(r, dir, {}, [])
-    expect(no.out).toContain('자동 업데이트는 꺼 둡니다(off)')
+    expect(no.out).toContain('자동 업데이트: 기본 켜짐')
     expect(spawnSync('test', ['-e', join(home, '.config/clipment/daemon.json')]).status).not.toBe(0)
   })
 })

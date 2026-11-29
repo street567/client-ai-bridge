@@ -46,9 +46,11 @@ export function readPkg(dir: string): { name: string; version: string } | null {
 
 // ---------- 설정 ----------
 
-/** daemon.json 의 autoUpdate (기본 false). 깨진/없는 파일도 false */
+/** daemon.json 의 autoUpdate (기본 true). 없는 파일·없는 필드는 true, 명시적 false 만 끔, 깨진(파싱 불가) 파일은 안전하게 false */
 export function readAutoUpdate(file = daemonConfigFile()): boolean {
-  try { return JSON.parse(readFileSync(file, 'utf8'))?.autoUpdate === true } catch { return false }
+  let raw: string
+  try { raw = readFileSync(file, 'utf8') } catch { return true } // 파일 없음 = 기본값
+  try { return JSON.parse(raw)?.autoUpdate !== false } catch { return false }
 }
 
 // ---------- 나쁜 버전 목록 (릴레이·업데이터 공용, 영속) ----------

@@ -27,17 +27,20 @@ const cli = (args: string[], env: Record<string, string> = {}) => {
 }
 
 describe('설정/CLI', () => {
-  test('autoUpdate 기본 false, daemon.json 의 true 만 인정', () => {
-    expect(loadDaemonConfig().autoUpdate).toBe(false)
-    writeFileSync(process.env.CLIPMENT_DAEMON_CONFIG!, JSON.stringify({ autoUpdate: 'yes' })); expect(loadDaemonConfig().autoUpdate).toBe(false)
-    saveDaemonConfig({ autoUpdate: true }); expect(loadDaemonConfig().autoUpdate).toBe(true)
+  test('autoUpdate 기본 true, 명시적 false 만 끔, 깨진 파일은 false', () => {
+    expect(loadDaemonConfig().autoUpdate).toBe(true) // 파일 없음
+    writeFileSync(process.env.CLIPMENT_DAEMON_CONFIG!, JSON.stringify({ notify: true })); expect(loadDaemonConfig().autoUpdate).toBe(true) // 필드 없음
+    writeFileSync(process.env.CLIPMENT_DAEMON_CONFIG!, JSON.stringify({ autoUpdate: 'no' })); expect(loadDaemonConfig().autoUpdate).toBe(true)
+    saveDaemonConfig({ autoUpdate: false }); expect(loadDaemonConfig().autoUpdate).toBe(false)
+    writeFileSync(process.env.CLIPMENT_DAEMON_CONFIG!, '{broken'); expect(loadDaemonConfig().autoUpdate).toBe(false)
   })
   test('clipment autoupdate on|off|status', () => {
-    expect(cli(['autoupdate', 'status']).out).toContain('자동 업데이트: 꺼짐')
+    expect(cli(['autoupdate', 'status']).out).toContain('자동 업데이트: 켜짐 (기본값)')
+    cli(['autoupdate', 'off']); expect(loadDaemonConfig().autoUpdate).toBe(false)
+    expect(cli(['autoupdate']).out).toContain('자동 업데이트: 꺼짐')
     expect(cli(['autoupdate', 'on']).out).toContain('자동으로 내려받아져 실행')
     expect(JSON.parse(readFileSync(process.env.CLIPMENT_DAEMON_CONFIG!, 'utf8')).autoUpdate).toBe(true)
     expect(cli(['autoupdate']).out).toContain('켜짐')
-    cli(['autoupdate', 'off']); expect(loadDaemonConfig().autoUpdate).toBe(false)
     expect(cli(['autoupdate', 'bogus']).code).toBe(1)
   })
   test('update --check: 로컬 가짜 API 로 보고만 한다 (아무것도 안 바꿈)', async () => {

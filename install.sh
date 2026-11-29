@@ -380,14 +380,15 @@ if ask "백그라운드 데몬(새 요청 알림·인덱스 자동 갱신)을 La
   say "상태: clipment daemon status / 로그: clipment daemon logs"
 fi
 
-# ---------------------------------------------------------------- 자동 업데이트 (기본 끔)
-# --yes / CLIPMENT_ASSUME_NO / 비대화형이면 묻지 않고 끈 채로 둔다.
+# ---------------------------------------------------------------- 자동 업데이트 (기본 켬)
+# 기본값이 켜짐이라 아무것도 쓰지 않는다. --yes / CLIPMENT_ASSUME_NO / 비대화형이면 묻지 않고 기본값 그대로.
+# (메이저 업데이트는 알림만. 끄려면: clipment autoupdate off)
 if [ "$ASSUME_YES" = 1 ] || [ "${CLIPMENT_ASSUME_NO:-}" = 1 ]; then
-  say "자동 업데이트는 꺼 둡니다(off). 켜려면: clipment autoupdate on"
-elif ask "자동 업데이트를 켤까요? 켜면 새 릴리스 코드가 확인 없이 자동으로 내려받아져 이 맥에서 실행됩니다. (기본 N)"; then
-  "$BUN_BIN" "$APP/src/cli.ts" autoupdate on || warn "자동 업데이트 설정 실패"
+  say "자동 업데이트: 기본 켜짐(메이저는 알림만). 끄려면: clipment autoupdate off"
+elif ask "자동 업데이트를 끌까요? 기본은 켜짐이며 새 릴리스 코드가 확인 없이 자동으로 내려받아져 이 맥에서 실행됩니다. (기본 N)"; then
+  "$BUN_BIN" "$APP/src/cli.ts" autoupdate off || warn "자동 업데이트 설정 실패"
 else
-  say "자동 업데이트는 끈 상태입니다. 켜려면: clipment autoupdate on"
+  say "자동 업데이트: 기본 켜짐(메이저는 알림만). 끄려면: clipment autoupdate off"
 fi
 
 say ""
