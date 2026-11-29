@@ -55,7 +55,7 @@ description: 아이폰 Clipment 앱에서 남긴 영상 코멘트를 반영한�
    4-1. 의도가 불분명하면 수정하지 말고 `reply`(status=`question`, 구체적 질문)로 남기고 다음 코멘트로 넘어간다.
    5. 반영했다면 편집을 적용하고, 거절할 이유가 있으면 `reply`(status=`wontfix`, 이유).
    6. `done` 답글은 새 버전이 나온 뒤(6단계)에 단다. 필요하면 먼저 `reply`(status=`doing`)로 남겨도 된다.
-5. **게시**: 편집 결과를 렌더한 영상 파일을 `publish_version`(project, video_path, note=변경 요약) 으로 올린다. 반환된 `version` 이 새 버전 번호. 소스 원본도 함께 올라가 폰에서 고화질로 저장된다(아주 큰 파일이면 `no_original: true`). 미리보기 화질은 사용자가 앱에서 고른 작업용 화질(프로젝트 > 워크스페이스 > 720p)을 자동으로 따르니 `quality` 는 사용자가 특별히 말했을 때만 넘기고, 화질을 바꿔 달라고 하면 `preview_quality` 로 지정한다(다음 게시부터 적용). 사용자가 "이게 최종본/업로드용"이라고 말하면 `upload: true` 로 게시하거나 `upload_version`(project, version) 으로 그 버전을 업로드용으로 지정한다 — 최신 버전이 업로드용이 아닐 수 있으니 말하지 않았으면 임의로 지정하지 않는다.
+5. **게시**: 편집 결과를 렌더한 영상 파일을 `publish_version`(project, video_path, note=변경 요약) 으로 올린다. 반환된 `version` 이 새 버전 번호. 소스 원본도 함께 올라가 폰에서 고화질로 저장된다(아주 큰 파일이면 `no_original: true`). 미리보기 화질은 사용자가 앱에서 고른 작업용 화질(프로젝트 > 워크스페이스 > 720p)을 자동으로 따르니 `quality` 는 사용자가 특별히 말했을 때만 넘기고, 화질을 바꿔 달라고 하면 `preview_quality` 로 지정한다(다음 게시부터 적용). 렌더에 실제로 쓴 요소(배경 영상 소스·오버레이·이미지·글자·나레이션·음악·효과음)를 `timeline` 배열 `{id,kind,name,start,end,sourceIn?,role?,note?}` 로 함께 넘긴다(SPEC §19): `name` 은 파일 이름만(경로 금지), 시간은 **새 영상** 기준 초, 쓰지 않았거나 확인 못 한 것은 짐작해서 적지 않고, 같은 요소는 이전 버전과 같은 `id`. 형식이 틀리면 게시 전체가 거절되며(인코딩 전, 아무것도 안 만들어짐) 값을 고쳐 다시 호출한다(CLI: `--timeline <file.json>`). 코멘트에 `resource` 가 있으면 사용자가 그 요소(그 코멘트 버전의 timeline 항목)를 정확히 짚은 것이니 그 요소를 고친다(본문에는 안 들어 있음). 사용자가 "이게 최종본/업로드용"이라고 말하면 `upload: true` 로 게시하거나 `upload_version`(project, version) 으로 그 버전을 업로드용으로 지정한다 — 최신 버전이 업로드용이 아닐 수 있으니 말하지 않았으면 임의로 지정하지 않는다.
 6. 반영한 코멘트 전부에 `reply`(status=`done`, `fixedIn`=새 버전, `fixedAt`=바뀐 곳의 새 영상 시각)를 단다. 본문은 "반영했습니다"만 쓰지 말고 **무엇을 어떻게 바꿨는지(전→후, 값) 1~3문장**을 적는다(예: "자막을 y 0.2→0.8(아래쪽)로 옮기고 크기를 48→56pt 로 키웠습니다."). `fixedAt` 은 새 버전 영상에서 바뀐 곳의 시작 초 — 앞을 잘라 시각이 밀렸으면 **새 시각**으로 적고, 영상 전체에 걸친 변경이면 생략한다. 모르는 시각은 지어내지 말고 생략한다. 요청과 다르게 했거나 일부만 했으면 그 사실을 본문에 적는다. 사람의 확인(`kind: review`)은 사람만 하며 AI 는 쓰지 않는다(흉내 금지).
 7. **마무리**: `report_progress` state=`done` 과 요약("5개 중 4개 반영, 1개 질문. v003 게시"). 실패하면 state=`failed` 와 원인. 사용자(터미널)에게도 같은 요약을 말한다.
 
@@ -86,7 +86,7 @@ description: 아이폰 Clipment 앱에서 남긴 영상 코멘트를 반영한�
      -map "[v2]" -map "[a]" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k <임시>/out.mp4
    ```
    원본에 오디오가 없으면 `[0:a]` 단계 없이 `[1:a]` 를 그대로 `-map` 한다. 출력은 위치·해상도를 바꾸지 않는다. 음악 트랙은 넣지 않는다.
-6. `report_progress` working("영상 합성 완료, 게시 중") → `publish_version`(project, video_path=out.mp4, note="대본 반영: AI 음성 N줄 · 내 녹음 M줄 · 원본 소리 25%")(5단계 게시 규칙 그대로: 원본 복사·화질·upload). 게시하면 그 시점의 `script.json` 이 새 버전에 스냅샷으로 들어간다.
+6. `report_progress` working("영상 합성 완료, 게시 중") → `publish_version`(project, video_path=out.mp4, timeline=쓴 소스·나레이션·음악 목록, note="대본 반영: AI 음성 N줄 · 내 녹음 M줄 · 원본 소리 25%")(5단계 게시 규칙 그대로: 원본 복사·화질·upload). 게시하면 그 시점의 `script.json` 이 새 버전에 스냅샷으로 들어간다.
 7. `report_progress` done("v00N 게시: 줄 K개, 건너뛴 줄 J개"). 실패하면 `failed` 와 원인(음성 합성 실패, 자막 폰트 없음 등).
 
 ## 업로드 글 요청 처리 (`write_post`, SPEC §16)

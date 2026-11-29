@@ -23,10 +23,11 @@ import proposalDecision from '../../spec/schemas/proposal-decision.schema.json' 
 import proposalHandled from '../../spec/schemas/proposal-handled.schema.json' with { type: 'json' }
 import activity from '../../spec/schemas/activity.schema.json' with { type: 'json' }
 import agentInfo from '../../spec/schemas/agent.schema.json' with { type: 'json' }
+import timeline from '../../spec/schemas/timeline.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
-  postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo,
+  postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -75,6 +76,7 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/\.clipment\/upload\.json$/.test(p)) return 'upload'
   if (/\/\.clipment\/index\.json$/.test(p)) return 'rootIndex'
   if (/\/versions\/v\d+\/meta\.json$/.test(p)) return 'meta'
+  if (/\/versions\/v\d+\/timeline\.json$/.test(p)) return 'timeline'
   if (/\/script\/script\.json$/.test(p) || /\/versions\/v\d+\/script\.json$/.test(p)) return 'script'
   if (/\/comments\/[^/]+\.json$/.test(p)) return 'comment'
   if (/\/replies\/[^/]+\/[^/]+\.json$/.test(p)) return 'reply'

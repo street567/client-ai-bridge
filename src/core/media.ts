@@ -11,6 +11,7 @@ import { logProjectActivity } from './activity.ts'
 import { assertValid, assertValidFile } from './validate.ts'
 import { assertWorkspaceWritable } from './contract.ts'
 import { writeUploadDesignation } from './upload.ts'
+import { assertTimelineItems, buildTimeline, type TimelineItem } from './timeline.ts'
 import { agentName } from './wait.ts'
 import { buildDrawboxFilter } from './regions.ts'
 import { getEffectiveQuality } from './quality.ts'
@@ -116,6 +117,8 @@ export interface PublishOptions {
   copyOriginal?: (src: string, dst: string) => Promise<void>
   /** true 면 이 새 버전을 업로드용으로 지정한다 */
   upload?: boolean
+  /** 이 버전의 편집 구성(SPEC §19). 주면 인코딩 전에 검증하고 versions/vNNN/timeline.json 으로 함께 게시. 틀리면 게시 전체를 거절 */
+  timeline?: TimelineItem[]
 }
 
 /** 원본 파일 이름: original.<소스 확장자(소문자)>, 확장자가 없거나 이상하면 mp4 */
@@ -136,6 +139,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
   if (!opts.force) await assertUnlocked(slug)
   if (!existsSync(video)) throw new ValidationError(`영상 파일 없음: ${video}`)
   if (isPlaceholder(video)) throw new ValidationError(`영상이 아직 iCloud에서 내려받아지지 않았습니다: ${video}`)
+  if (opts.timeline !== undefined) assertTimelineItems(opts.timeline) // 인코딩 전에 거절: AI 가 고쳐 다시 호출
   const src = await probe(video)
 
   const work = await mkdtemp(join(tmpdir(), 'cliprev-'))
@@ -174,6 +178,12 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
     // 대본 스냅샷 (SPEC §14): script/script.json 이 있으면 변환 없이 복사. 없으면 만들지 않는다
     const scriptFile = join(projectDir(slug), 'script', 'script.json')
     if (existsSync(scriptFile) && !isPlaceholder(scriptFile)) await copyFile(scriptFile, join(stage, 'script.json'))
+    if (opts.timeline) {
+      // 구성 파일: stage 안에서 tmp + rename (폴더째 공개되기 전이라 앱은 meta 와 함께만 본다)
+      const tl = buildTimeline(n, opts.timeline)
+      const tlTmp = join(stage, '.timeline.json.tmp')
+      try { await writeFile(tlTmp, JSON.stringify(tl, null, 2) + '\n'); await rename(tlTmp, join(stage, 'timeline.json')) } catch (e) { await rm(stage, { recursive: true, force: true }); throw e }
+    }
     await writeFile(join(stage, 'meta.json'), JSON.stringify(meta, null, 2) + '\n')
     await rename(stage, finalDir) // 폴더째 원자적 공개: 앱은 meta.json 이 있는 완성 폴더만 본다
     if (original) {
@@ -201,7 +211,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
         ...(process.env.CLIPREV_AGENT_NAME?.trim() ? { authorName: process.env.CLIPREV_AGENT_NAME.trim().slice(0, 64) } : {}),
       })
     }
-    await logProjectActivity(slug, { action: 'publish', version: n, summary: `v${n} 게시 (${quality}${opts.note ? `, ${opts.note}` : ''})` })
+    await logProjectActivity(slug, { action: 'publish', version: n, summary: `v${n} 게시 (${quality}${opts.timeline ? `, 리소스 ${opts.timeline.length}개` : ''}${opts.note ? `, ${opts.note}` : ''})` })
     return meta
   } finally {
     await rm(work, { recursive: true, force: true })

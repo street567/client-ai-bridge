@@ -1,0 +1,10 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "versions/vNNN/timeline.json", "type": "object", "required": ["version","items"],
+  "properties": { "schema": {"type":"integer"}, "version": {"type":"integer","minimum":1}, "created": {"type":"string"},
+    "items": { "type": "array", "maxItems": 500, "items": { "type": "object", "required": ["id","kind","name","start","end"],
+      "properties": { "id": {"type":"string","pattern":"^[A-Za-z0-9._-]{1,64}$"},
+        "kind": {"type":"string","description":"video|image|overlay|text|narration|music|sfx|other (unknown -> other)"},
+        "name": {"type":"string","minLength":1,"maxLength":200,"pattern":"^[^/\\\\]+$"},
+        "start": {"type":"number","minimum":0}, "end": {"type":"number","minimum":0},
+        "sourceIn": {"type":"number","minimum":0}, "role": {"type":"string","maxLength":40}, "note": {"type":"string","maxLength":200} },
+      "additionalProperties": true } } },
+  "additionalProperties": true }

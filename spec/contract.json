@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -21,6 +21,7 @@
     "proposalDecision": "schemas/proposal-decision.schema.json",
     "proposalHandled": "schemas/proposal-handled.schema.json",
     "activity": "schemas/activity.schema.json",
-    "agentInfo": "schemas/agent.schema.json"
+    "agentInfo": "schemas/agent.schema.json",
+    "timeline": "schemas/timeline.schema.json"
   }
 }

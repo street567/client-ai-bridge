@@ -161,6 +161,11 @@ function normalizeComment(id: string, j: any): Comment | null {
   if (str(j.authorName).trim()) c.authorName = str(j.authorName).trim()
   const regions = normalizeRegions(j.regions)
   if (regions && regions.length) c.regions = regions
+  if (j.resource && typeof j.resource === 'object' && typeof j.resource.id === 'string' && j.resource.id) {
+    c.resource = { id: j.resource.id }
+    if (typeof j.resource.name === 'string') c.resource.name = j.resource.name
+    if (typeof j.resource.kind === 'string') c.resource.kind = j.resource.kind
+  }
   if (j.via === 'channel') c.via = 'channel'
   return c
 }

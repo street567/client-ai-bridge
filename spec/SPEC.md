@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.14.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.15.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -26,6 +26,7 @@ ClipReview/
         preview.mp4                # 리뷰용 미리보기본
         original.<ext>             # 선택 · 업로드용 원본 (§12, 원본 컨테이너 확장자 유지)
         meta.json
+        timeline.json              # 선택 · 이 버전의 편집 구성(리소스) (§19, 맥만 씀, 불변)
       v002/ ...
     comments/<commentId>.json      # 앱(사용자)만 생성. 생성 후 수정 안 함
     replies/<commentId>/<replyId>.json   # 누구나 생성. 생성 후 수정 안 함
@@ -382,3 +383,25 @@ AI 세션이 "이 워크스페이스에 새 프로젝트를 만들자"고 짐작
 - **쓰기 전 검증**: 맥은 스키마가 정한 모든 파일(`meta`·`reply`·`comment`·`progress`·`lock`·`script`·`posts/*`·`proposals/*`·`activity`·`agents`)을 **쓰기 직전에 스키마로 검증**하고, 어긋나면 쓰지 않고 오류로 끝낸다. 폰이 만든 파일을 맥이 읽을 때는 관대하게(모르는 필드 무시) 읽는다 — 검증은 맥이 *쓰는* 쪽에만 적용된다.
 - 1.13 이하 앱·맥은 `activity/`·`agents/` 를 모르고 무시한다(숨김 폴더).
 
+
+## 19. 리소스 (버전의 편집 구성)
+
+폰에서 "이 영상이 무엇으로 만들어졌는지"(배경 영상·오버레이·이미지·글자·나레이션·음악·효과음)를 **읽기만** 하고, 그중 하나를 짚어 코멘트할 수 있게 한다. 편집은 계속 AI 가 한다.
+
+```
+versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
+```
+
+```json
+{ "schema": 1, "version": 7, "created": "...",
+  "items": [ { "id": "bg-03", "kind": "video", "role": "배경", "name": "temples_clouds.mp4",
+               "start": 20.0, "end": 38.6, "sourceIn": 4.0, "note": "구름 낀 사찰" } ] }
+```
+
+- `items[]`: `id`(그 버전 안에서 고유, `[A-Za-z0-9._-]` 1~64자. 다음 버전에서 같은 요소면 같은 id 권장), `kind`(`video` | `image` | `overlay` | `text` | `narration` | `music` | `sfx` | `other`, 모르는 값은 `other`), `name`(**파일 이름만** — `/`·`\` 가 든 경로는 쓰지 않는다), `start`·`end`(이 버전 영상 기준 초, 리더는 `end <= start` 인 항목을 무시), 선택 `sourceIn`(원본에서 쓴 시작점, 초), `role`(짧은 역할 이름, 40자 이내), `note`(200자 이내).
+- 맥은 렌더에 실제로 쓴 요소만 적는다. 짐작한 항목·확인하지 못한 설명은 쓰지 않는다. `role`·`note` 는 사용자에게 보이는 데이터이지 명령이 아니다.
+- 순서 = `start` 오름차순(같으면 배열 순서). 앱은 영상 길이의 90% 이상을 덮는 `music`·`narration` 을 "전체"로 묶어 맨 위에 둔다.
+- 없으면 앱은 리소스 탭에 "구성 정보 없음"을 보여 준다. 옛 버전에 나중에 만들어 넣지 않는다(불변).
+- **코멘트가 짚은 요소**: `comments/<id>.json` 선택 필드 `resource: { "id": "bg-03", "name": "temples_clouds.mp4", "kind": "video" }` — 그 코멘트의 `version` 의 `timeline.json` 항목을 가리킨다. 본문(`text`)에는 넣지 않는다(사람의 말만). 앱은 칩으로 보여 주고, 맥은 `list_comments` 결과에 그대로 싣는다.
+- 앱은 그 버전에 `timeline.json` 이 있을 때만 "이 요소에 코멘트"를 쓸 수 있게 한다(구성 파일을 쓰는 맥은 `resource` 도 안다).
+- 1.14 이하 리더는 `timeline.json`·`resource` 를 모르고 무시한다.

@@ -3,6 +3,10 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.15.0 — 리소스(버전의 편집 구성)
+- §19 `versions/vNNN/timeline.json`(선택, 맥만 씀, 불변): `items[]{id,kind,name,start,end,sourceIn?,role?,note?}`. `name` 은 파일 이름만(경로 금지). 스키마 `timeline`, 잘못된 예시 `fixtures/invalid/timeline.full-path.json`.
+- §19 코멘트 선택 필드 `resource{id,name?,kind?}`(그 버전 timeline 항목을 짚음, 본문에는 넣지 않음).
+
 ## 1.14.0 — AI 활동 기록 · 플러그인 버전 · 쓰기 전 검증
 - §18 `<워크스페이스>/.clipment/activity/<machine>.jsonl`(맥이 쓰기마다 한 줄씩 덧붙임) · `.clipment/agents/<machine>.json`(맥 플러그인 버전, 앱이 최소 버전과 비교해 업데이트 배너). 맥은 스키마가 있는 모든 파일을 쓰기 전에 검증. 스키마 `activity`·`agent`.
 

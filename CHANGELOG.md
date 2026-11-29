@@ -1,5 +1,10 @@
 # 변경 이력
 
+## Unreleased (0.11.0)
+- **리소스 = 버전의 편집 구성 (계약 1.15, SPEC §19)**. `publish_version` 에 선택 `timeline`(항목 `{id,kind,name,start,end,sourceIn?,role?,note?}` 배열), CLI `clipment publish … --timeline <file.json>`(배열 또는 `{items}`). 주면 `src/core/timeline.ts` 가 **인코딩 전에** 검증(스키마: 이름에 경로 금지·id 형식 등 + id 중복·`end<=start` 거절)하고, 틀리면 **게시 전체를 거절**(아무것도 안 만들어짐 — AI 가 고쳐 다시 호출). 통과하면 `versions/vNNN/timeline.json` 을 stage 폴더 안에서 tmp+rename 으로 쓴 뒤 폴더째 공개하므로 meta·미리보기와 함께만 보임(불변). 스키마는 `validate.ts` 에 정적 import 로 추가(server.ts 동적 import 금지 유지).
+- 활동 기록 요약에 리소스 개수("v7 게시 (720p, 리소스 6개)"). 코멘트의 `resource {id,name?,kind?}` 를 `list_comments`/`get_thread` 결과에 그대로 싣고(`Comment.resource`), MCP 지침·`skills/apply-feedback` 에 "timeline 에 실제로 쓴 요소만(파일 이름만, 새 영상 시각, 짐작 금지)", "resource 가 있으면 그 요소가 정확한 대상" 안내 추가. 지원 계약 1.15.
+- **자동 업데이트 기본 켜짐**. `daemon.json` 에 `autoUpdate` 가 없거나 파일이 없으면 켜짐, 명시적 `false` 만 끔. 깨진(파싱 불가) 파일은 안전하게 꺼짐으로 처리(`loadDaemonConfig`·릴레이 `readAutoUpdate` 동일). 메이저 버전 업은 여전히 알림만. `clipment autoupdate status` 는 기본값이면 "켜짐 (기본값)", `install.sh` 는 더 이상 켜기를 묻지 않고(대화형이면 "끌까요?", `--yes`·`CLIPMENT_ASSUME_NO` 는 설정을 건드리지 않음) 끄려면 `clipment autoupdate off`.
+
 ## Unreleased (0.10.0)
 - **새 프로젝트는 "제안", 아이폰에서 승인해야 만들어짐 (계약 1.13, SPEC §17)**. AI 세션이 제목만 보고 엉뚱한 워크스페이스에 프로젝트를 만들던 일(`slide-base/slide-profile-repair`)을 코드로 막음: `clipment init`·MCP `propose_project` 는 프로젝트 폴더를 만들지 않고 `<워크스페이스>/.clipment/proposals/<id>.json` 제안만 쓰고 `{status:"proposed", id}` 와 "아이폰에서 승인 대기" 안내를 돌려줌. 폰이 쓴 `<id>.decision.json`(approved|rejected|moved) 을 데몬(매 틱)·MCP(`wait_for_requests`·`list_proposals`·채널 폴링)·CLI(`clipment proposals`, `publish` 직전)가 보면 그때 대상 워크스페이스에 프로젝트를 만들고 `<id>.handled.json` 을 남김. `moved` 는 폰이 고른 워크스페이스(등록 이름 → workspace.json 이름, 정확히 하나일 때만; 경로로 쓰지 않음), `rejected` 는 아무것도 만들지 않음, 이미 있는 프로젝트는 건드리지 않음(`exists`), 14일 지난 제안·결정은 무효(`stale`). 제안·결정 파일의 id·slug 검증으로 경로 이탈 차단.
 - `publish`/`publish_version` 은 프로젝트가 없거나 승인 대기면 오류("승인 대기 중" / "프로젝트 없음")이고 절대 만들지 않음(원래도 자동 생성은 없었음 — 이제 안내가 명확하고 방금 승인된 것은 먼저 만든 뒤 진행).

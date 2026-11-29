@@ -1,0 +1,53 @@
+{
+ "schema": 1,
+ "version": 7,
+ "created": "2026-11-29T10:30:00.000Z",
+ "items": [
+  {
+   "id": "bgm",
+   "kind": "music",
+   "name": "bgm_fade.mp3",
+   "start": 0,
+   "end": 125.0
+  },
+  {
+   "id": "narration",
+   "kind": "narration",
+   "name": "narration.mp3",
+   "start": 0.5,
+   "end": 122.0
+  },
+  {
+   "id": "bg-03",
+   "kind": "video",
+   "role": "배경",
+   "name": "temples_clouds.mp4",
+   "start": 20.0,
+   "end": 38.6,
+   "sourceIn": 4.0,
+   "note": "구름 낀 사찰"
+  },
+  {
+   "id": "ov-03",
+   "kind": "overlay",
+   "name": "03_temples.mov",
+   "start": 19.2,
+   "end": 38.6
+  },
+  {
+   "id": "dim-03",
+   "kind": "image",
+   "role": "어둡게",
+   "name": "dim_layer.png",
+   "start": 19.2,
+   "end": 38.6
+  },
+  {
+   "id": "sfx-1",
+   "kind": "sfx",
+   "name": "temple_bell.mp3",
+   "start": 39.0,
+   "end": 41.0
+  }
+ ]
+}

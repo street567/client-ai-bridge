@@ -34,7 +34,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   prefs set <project|워크스페이스> --file F [--force]   지침 전체 교체 (F 가 - 면 표준 입력)
   lock <project> [--note N]                   완료 잠금 (요청 제외, publish/reply 거부)
   unlock <project>
-  publish <project> <video> [--note N] [--quality 360p|540p|720p|1080p] [--lite] [--no-original] [--upload] [--force]
+  publish <project> <video> [--note N] [--quality 360p|540p|720p|1080p] [--lite] [--no-original] [--upload] [--timeline <file.json>] [--force]
                                               기본: 소스 원본(original.<ext>)을 미리보기 옆에 복사 (--no-original 로 생략),
                                               --upload: 이 새 버전을 업로드용으로 지정
                                               화질 순서: --quality > 프로젝트 지정 > 워크스페이스 기본 > 720p  (--lite = 540p)
@@ -75,7 +75,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   update                       최신 릴리스로 업데이트하고 데몬을 재시작 (+ claude 플러그인 갱신, CLIPMENT_SKIP_PLUGIN_UPDATE=1 이면 생략)
   update --check               새 릴리스가 있는지만 확인 (아무것도 바꾸지 않음)
   update --rollback            마지막 자동 적용 전 버전으로 되돌리고 그 버전을 나쁜 버전으로 기록
-  autoupdate on|off|status     자동 업데이트(daemon.json autoUpdate, 기본 꺼짐). 켜면 릴리스 코드가 자동으로 실행·적용됨
+  autoupdate on|off|status     자동 업데이트(daemon.json autoUpdate, 기본 켜짐). 켜져 있으면 릴리스 코드가 자동으로 실행·적용됨 (메이저는 알림만)
   kanban <명령…>               에이전트 칸반 CLI (별도 명령 kanban 과 같음): setup --root <폴더> | status [--json] | board | init | …  (kanban --help)
   --version                    버전
 `
@@ -115,7 +115,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' },
     },
   })
 
@@ -206,7 +206,13 @@ async function main() {
     case 'publish': {
       const project = need(p[0], 'project')
       const warn = o.force ? await forceWarning(project) : null
-      const meta = await publishVersion(project, need(p[1], 'video'), { note: o.note, lite: o.lite, quality: o.quality ? assertQuality(o.quality) : undefined, force: o.force, noOriginal: o['no-original'], upload: o.upload })
+      let timeline: unknown
+      if (o.timeline) { // 배열 또는 {items:[...]} (SPEC §19)
+        let raw: any
+        try { raw = JSON.parse(readFileSync(o.timeline, 'utf8')) } catch (e) { throw new ValidationError(`--timeline 파일을 읽을 수 없습니다: ${(e as Error).message}`) }
+        timeline = Array.isArray(raw) ? raw : raw?.items
+      }
+      const meta = await publishVersion(project, need(p[1], 'video'), { note: o.note, lite: o.lite, quality: o.quality ? assertQuality(o.quality) : undefined, force: o.force, noOriginal: o['no-original'], upload: o.upload, timeline: timeline as any })
       if (warn) console.error(warn)
       return json(meta)
     }
@@ -587,18 +593,23 @@ async function updateRollback() {
   if (existsSync(L.plistPath())) { const d = L.restartDaemon(); console.log(`데몬: ${d.message}`) }
 }
 
+function autoUpdateExplicit(file: string): boolean {
+  try { return typeof JSON.parse(readFileSync(file, 'utf8'))?.autoUpdate === 'boolean' } catch { return false }
+}
+
 async function autoUpdateCmd(sub: string | undefined) {
   const { loadDaemonConfig, saveDaemonConfig } = await import('./daemon/config.ts')
+  const { daemonConfigPath } = await import('./daemon/util.ts')
   const { readBadList, managedDir } = await import('./relay/lib.ts')
   if (sub === 'on' || sub === 'off') {
     saveDaemonConfig({ autoUpdate: sub === 'on' })
     console.log(sub === 'on'
-      ? '자동 업데이트 켬: 새 릴리스 코드가 자동으로 내려받아져 실행됩니다 (열려 있는 세션도 새 서버로 바뀜). 끄려면: clipment autoupdate off'
+      ? '자동 업데이트 켬(기본값): 새 릴리스 코드가 자동으로 내려받아져 실행됩니다 (열려 있는 세션도 새 서버로 바뀜). 끄려면: clipment autoupdate off'
       : '자동 업데이트 끔: 새 세션부터 플러그인에 들어 있는 버전만 씁니다. 새 버전이 나오면 알림만 합니다.')
   } else if (sub !== undefined && sub !== 'status') throw new ValidationError(`autoupdate 하위 명령: on|off|status\n\n${HELP}`)
   const on = loadDaemonConfig().autoUpdate
   const bad = Object.keys(readBadList())
-  console.log(`자동 업데이트: ${on ? '켜짐' : '꺼짐'}  (현재 v${appVersion()}, 관리형 설치 ${managedDir()}${existsSync(join(managedDir(), '.git')) ? ' [git 클론]' : ' [git 아님: 데몬은 알림만, 서버 교체는 가능]'})`)
+  console.log(`자동 업데이트: ${on ? '켜짐' : '꺼짐'}${on && !autoUpdateExplicit(daemonConfigPath()) ? ' (기본값)' : ''}  (현재 v${appVersion()}, 관리형 설치 ${managedDir()}${existsSync(join(managedDir(), '.git')) ? ' [git 클론]' : ' [git 아님: 데몬은 알림만, 서버 교체는 가능]'})`)
   if (bad.length) console.log(`나쁜 버전(건너뜀): ${bad.map(v => `v${v}`).join(', ')}`)
 }
 

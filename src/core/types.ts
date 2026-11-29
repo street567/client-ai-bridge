@@ -43,6 +43,8 @@ export interface Comment {
   schema: number; id: string; version: number; t: number; end: number | null
   tag: Tag; text: string; author: string; authorName?: string; created: string
   regions?: Region[]
+  /** 코멘트가 짚은 리소스(SPEC §19, 1.15): 그 버전 timeline.json 항목. 사용자가 말한 정확한 요소 */
+  resource?: { id: string; name?: string; kind?: string }
   /** 사람이 앱 밖(채널·터미널)에서 한 요청을 AI 가 대신 남긴 코멘트 (SPEC §15). 그 외 값·없음 = 앱 */
   via?: 'channel'
 }

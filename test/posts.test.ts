@@ -25,9 +25,9 @@ beforeEach(async () => {
 })
 afterEach(() => { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved) })
 
-describe('계약 1.14', () => {
-  test('SUPPORTED 1.14, write_post 는 화이트리스트', () => {
-    expect(SUPPORTED).toEqual({ major: 1, minor: 14 })
+describe('계약 1.15', () => {
+  test('SUPPORTED 1.15, write_post 는 화이트리스트', () => {
+    expect(SUPPORTED).toEqual({ major: 1, minor: 15 })
     expect(REQUEST_TYPES).toContain('write_post')
   })
 })
