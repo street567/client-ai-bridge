@@ -1,5 +1,14 @@
 # 변경 이력
 
+## Unreleased (0.13.0) — 편집 모델 (타임라인 = 편집의 단일 원본)
+- **계약 1.17 (SPEC §21) 지원**: `<프로젝트>/edit/snapshots/<id>.json`(불변 스냅샷) + `edit/ops/<id>.json`(불변 편집 묶음) + `edit/resources/<rid>.json`(불변 리소스 정보). 고쳐 쓰는 편집 파일이 없어 폰·맥이 동시에 고쳐도 iCloud 충돌 사본이 생기지 않는다. 지원 계약 1.17(`SUPPORTED`), spec 동기화.
+- `src/core/edit/model.ts`(순수): 사슬이 완전한 스냅샷 중 (rev, created, id) 최대 + 접히지 않은 편집을 (created, id) 순으로 적용. 연산 10종(add/update/remove/move_track, add/update/remove/move/split_item, set_timeline), update 는 점 경로 필드 패치(unset 먼저, set 은 키 오름차순), 적용 못 한 연산은 그 연산만 건너뛰고 `skipped`, 같은 필드를 모르고 덮어쓴 것은 `overwrites`, `head` 까지만 적용(동기화 전이면 notReady). 시험 벡터 `spec/conformance/edit-apply.json` 통과.
+- `src/core/edit/store.ts`: 읽기(스키마에 안 맞거나 이름≠id 인 파일은 그 파일만 무시·보고), 쓰기(스키마 검증 + 현재 타임라인에 미리 적용해 건너뛰는 연산이 있으면 거부, prev=지금 head, created 는 마지막 편집보다 뒤), 첫 스냅샷, 접기(남은 편집 50개 이상, 10분 지난 접두사만, 파일 삭제 없음), 리소스 추가(프로젝트 resources/ 로 복사·ffprobe·sha256, 공개 메타=경로·이름 뺀 것, 프로젝트 밖·심볼릭 링크 거부).
+- **ffmpeg 렌더러** `src/core/render/ffmpeg.ts`: 컷·자르기·배속(영상 setpts, 소리 atempo 사슬)·볼륨(항목×트랙)·페이드(불투명도·음량)·fit(contain/cover/fill/none)·transform(위치·크기·회전·불투명도·crop)·이미지/단색/글자 겹치기·효과 blur/color/grayscale·음악 섞기(amix). 지원 못 하는 kind·필드·효과·keyframes 는 빼고 렌더하며 `unsupported` 로 보고. 글자는 `src/core/render/text.ts` 가 맥 osascript(JXA)+AppKit 으로 투명 PNG(한글·줄바꿈·바깥 테두리·배경 상자) — drawtext·Pillow 불필요.
+- **render_timeline 요청**(whitelist 추가): 데몬이 AI 없이 렌더·게시(`renderPass`, daemon.json `renderTimeline` 기본 true, autoRun 과 무관, agent 가 비었거나 daemon 인 것만, head 동기화 전이면 기다림). 진행 received→working→done(새 버전·지원 안 함 개수)/failed(code). 게시한 버전의 `timeline.json` 에 옛 `items` + `edit`(그 타임라인 전체) + `render`(renderer·unsupported). 데몬은 상태 파일과 함께 렌더러 능력 `.clipment/renderers/<기기>.json` 을 쓴다(ffmpeg 있을 때).
+- **MCP 도구** `timeline_get`·`timeline_apply`(타임라인이 없으면 canvas 로 시작)·`timeline_render`(미리보기 파일 / publish / request_id 로 요청 처리)·`resources_list`·`resource_add`. 서버 지침·apply-feedback 스킬: 편집 모델 프로젝트는 영상을 직접 만들지 말고 타임라인 연산 → 렌더. `wait_for_requests` 결과에 `editModel`. CLI `timeline`·`timeline-apply`·`render`·`resources`·`resource-add`·`timeline-compact`.
+- **AI 실행기 추상화** `src/daemon/executors.ts`: `runJob` 이 실행기를 주입받음(기본 claude/codex CLI 그대로). 서버용 `apiExecutor`(모델 클라이언트·도구 호스트 주입, 허용 도구만, 턴·시간 한도) 인터페이스와 가짜 구현 시험만 — 네트워크·키 없음.
+
 ## Unreleased (0.12.0) — 제로 터미널 1단계 (+2단계 준비)
 - **컴퓨터 상태 (계약 1.16, SPEC §20)**: 데몬이 시작 때와 `heartbeatSec`(daemon.json, 기본 300초, 30~3600)마다 등록된 모든 워크스페이스에 `.clipment/status/<기기>.json`(`autoRun`·`agentVersion`·`problems[]{code,message,fix}`)을 다시 씀(내용이 같아도 `updated` 갱신, 쓰기 전 스키마 검증, 읽기 전용 워크스페이스·접근 불가 폴더는 건너뜀). 폰이 "연결됨 / 꺼져 있음 / 로그인 필요"와 해결 방법을 보여 준다.
 - **환경 점검** `src/daemon/envcheck.ts`: claude 설치·로그인(`claude auth status` JSON, 판단 못 하면 문제로 보지 않음), autoRun=codex 면 codex, ffmpeg, 워크스페이스가 클라우드 폴더인지·접근되는지·남은 공간(1GB 미만이면 `cloud_full`), `autorun_off`(정보). 바깥 세계는 주입(EnvDeps). 작업 출력의 로그인 만료 흔적은 기억해 상태에 `claude_login` 으로 보이되(6시간 또는 다음 성공까지), 실행 자체는 막지 않음(다시 로그인했는지 확인할 길이 막히지 않게).

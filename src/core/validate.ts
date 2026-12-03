@@ -25,10 +25,15 @@ import activity from '../../spec/schemas/activity.schema.json' with { type: 'jso
 import agentInfo from '../../spec/schemas/agent.schema.json' with { type: 'json' }
 import timeline from '../../spec/schemas/timeline.schema.json' with { type: 'json' }
 import status from '../../spec/schemas/status.schema.json' with { type: 'json' }
+import editSnapshot from '../../spec/schemas/edit-snapshot.schema.json' with { type: 'json' }
+import editOp from '../../spec/schemas/edit-op.schema.json' with { type: 'json' }
+import editResource from '../../spec/schemas/edit-resource.schema.json' with { type: 'json' }
+import renderer from '../../spec/schemas/renderer.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
+  editSnapshot, editOp, editResource, renderer,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -43,6 +48,23 @@ function checker(kind: SchemaKind): Check {
     compiled.set(kind, c)
   }
   return c
+}
+
+/** 값이 스키마에 맞으면 true (읽기용: 폰이 쓴 편집 파일 거르기 등, 오류를 던지지 않음) */
+export function isValid(kind: SchemaKind, value: unknown): boolean {
+  return checker(kind)(value)
+}
+
+/** 편집 타임라인(SPEC §21)의 부분 정의(item·track·timeline)만 검사 — edit-snapshot 스키마의 $defs 를 그대로 쓴다 */
+const defCheckers = new Map<string, Check>()
+export function checkEditDef(def: 'item' | 'track' | 'timeline', value: unknown): boolean {
+  let c = defCheckers.get(def)
+  if (!c) {
+    ajv ??= new Ajv2020({ strict: false, allErrors: true })
+    c = ajv.compile({ $defs: (editSnapshot as { $defs: object }).$defs, $ref: `#/$defs/${def}` }) as unknown as Check
+    defCheckers.set(def, c)
+  }
+  return c(value)
 }
 
 /** 값이 스키마에 맞는지 확인하고, 아니면 ValidationError (쓰지 않는다). */
@@ -70,6 +92,10 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/\.clipment\/proposals\/[^/]+\.json$/.test(p)) return 'proposal'
   if (/\/\.clipment\/agents\/[^/]+\.json$/.test(p)) return 'agentInfo'
   if (/\/\.clipment\/status\/[^/]+\.json$/.test(p)) return 'status'
+  if (/\/\.clipment\/renderers\/[^/]+\.json$/.test(p)) return 'renderer'
+  if (/\/edit\/snapshots\/[^/]+\.json$/.test(p)) return 'editSnapshot'
+  if (/\/edit\/ops\/[^/]+\.json$/.test(p)) return 'editOp'
+  if (/\/edit\/resources\/[^/]+\.json$/.test(p)) return 'editResource'
   if (/\/\.clipment\/activity\/[^/]+\.jsonl$/.test(p)) return 'activity'
   if (/\/\.clipment\/posts\/targets\.json$/.test(p)) return 'postTargets'
   if (/\/\.clipment\/posts\/[^/]+\/ai\.json$/.test(p)) return 'postAi'

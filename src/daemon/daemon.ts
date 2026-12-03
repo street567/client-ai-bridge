@@ -4,6 +4,7 @@ import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
+  handleRenderRequest, writeRendererCaps,
 } from '../core/index.ts'
 import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
@@ -47,6 +48,8 @@ export interface DaemonDeps {
   updater?: Updater
   /** 환경 점검(claude·ffmpeg·클라우드·공간)에 쓰는 바깥 세계. 테스트는 가짜를 주입 (기본: 실제) */
   env?: EnvDeps
+  /** 테스트용: render_timeline 처리 함수 교체 (기본: handleRenderRequest — ffmpeg 렌더 후 게시) */
+  renderRequest?: typeof handleRenderRequest
 }
 
 /** 상태 파일 간격(초): 설정이 빠진 채 주입돼도 300 */
@@ -94,6 +97,8 @@ export class Daemon {
   private jobWorker: Promise<void> | null = null
   private timers: ReturnType<typeof setInterval>[] = []
   private lastStatusWrite = 0
+  private renderBusy: Promise<unknown> | null = null
+  private renderWaiting = new TtlCache(500, 60_000)
   readonly loginMemo = new LoginMemo()
   exitCode = EXIT_OK
 
@@ -216,7 +221,7 @@ export class Daemon {
       if (r.state !== 'pending') continue
       if (this.firstTick && now - Date.parse(r.created) > 10 * 60_000) continue
       let n = r.commentIds?.length ?? 0
-      if (!r.commentIds && r.type !== 'apply_script' && r.type !== 'write_post') { try { n = (await listComments(r.ref, { version: r.version, status: 'open' })).length } catch {} }
+      if (!r.commentIds && r.type !== 'apply_script' && r.type !== 'write_post' && r.type !== 'render_timeline') { try { n = (await listComments(r.ref, { version: r.version, status: 'open' })).length } catch {} }
       fresh.push({ req: r, comments: n })
     }
     if (cfg.notify) {
@@ -246,6 +251,11 @@ export class Daemon {
       await this.writeStatuses(cfg, now).catch(e => this.log.log('warn', '상태 파일 쓰기 실패', { err: String(e) }))
     }
 
+    // 타임라인 렌더 (SPEC §21.7): render_timeline 은 AI 없이 이 맥이 렌더·게시한다 (autoRun 과 무관). 무거우므로 백그라운드, 한 번에 하나
+    if (cfg.renderTimeline && !this.renderBusy && pending.some(r => r.type === 'render_timeline' && r.state === 'pending')) {
+      this.renderBusy = this.renderPass(pending, now).catch(e => this.log.log('warn', '타임라인 렌더 실패', { err: String(e) })).finally(() => { this.renderBusy = null })
+    }
+
     // 대본 AI 음성 (SPEC §14): script.json 이 바뀐 프로젝트만. 합성은 느리므로 백그라운드로 돌리고 tick 은 막지 않는다
     if (!this.scriptBusy) this.scriptBusy = this.scriptPass(now).catch(e => this.log.log('warn', '대본 음성 점검 실패', { err: String(e) })).finally(() => { this.scriptBusy = null })
 
@@ -253,6 +263,29 @@ export class Daemon {
     this.interval = nextInterval(this.interval, changed, cfg.pollMs, cfg.maxPollMs)
     this.writeState(cfg, wsState, pending, ok, changed, now)
     return changed
+  }
+
+  /**
+   * render_timeline 요청 처리 (SPEC §21.7). agent 가 비었거나 'daemon' 인 대기 요청만, 순서대로 하나씩.
+   * head 가 아직 동기화되지 않았으면 맡지 않고 다음 tick 에 다시 본다(같은 요청은 1분에 한 번 기록).
+   */
+  async renderPass(pending: PendingRequest[], now = Date.now()): Promise<{ id: string; outcome: string }[]> {
+    const out: { id: string; outcome: string }[] = []
+    const handle = this.deps.renderRequest ?? handleRenderRequest
+    for (const r of pending) {
+      if (this.stopping) break
+      if (r.type !== 'render_timeline' || r.state !== 'pending') continue
+      if (r.agent && r.agent !== 'daemon') continue
+      this.currentJob = { id: r.id, ref: r.ref, since: new Date(now).toISOString() }
+      try {
+        const res = await handle({ ref: r.ref, id: r.id, head: r.head ?? null, quality: r.quality, upload: r.upload }, { agent: 'daemon-render' })
+        if (res.outcome === 'not_ready') {
+          if (!this.renderWaiting.has(r.id, now)) { this.renderWaiting.add(r.id, now); this.log.log('info', '타임라인 렌더 대기 (편집 동기화 전)', { id: r.id, ref: r.ref }) }
+        } else this.log.log(res.outcome === 'failed' ? 'warn' : 'info', '타임라인 렌더', { id: r.id, ref: r.ref, outcome: res.outcome, version: res.result?.meta.version, unsupported: res.result?.unsupported.length, err: res.error })
+        out.push({ id: r.id, outcome: res.outcome })
+      } finally { this.currentJob = null }
+    }
+    return out
   }
 
   /** 모든 워크스페이스에 컴퓨터 상태 파일을 쓴다. 쓴 파일의 문제 목록을 돌려준다 (시험·doctor 용) */
@@ -266,6 +299,8 @@ export class Daemon {
       try {
         const st = await writeComputerStatus(w.path, { autoRun: cfg.autoRun, heartbeatSec: heartbeatSecOf(cfg), problems, now: new Date(now) })
         if (st) out.push({ workspace: w.name, problems })
+        // 렌더러 능력 (SPEC §21.7): ffmpeg 가 있을 때만 — 폰이 "맥에서 렌더"를 고를 수 있는지 판단한다
+        if (st && cfg.renderTimeline !== false && !problems.some(p => p.code === 'ffmpeg_missing')) await writeRendererCaps(w.path).catch(e => this.log.log('warn', '렌더러 능력 파일 쓰기 실패', { ws: w.name, err: String(e) }))
       } catch (e) { this.log.log('warn', '상태 파일 쓰기 실패', { ws: w.name, err: String(e) }) }
     }
     const codes = [...new Set(out.flatMap(o => o.problems.map(p => p.code)))]

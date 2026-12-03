@@ -4,7 +4,7 @@ export type Tag = (typeof TAGS)[number]
 export const COMMENT_STATUSES = ['open', 'doing', 'done', 'question', 'wontfix'] as const
 export type CommentStatus = (typeof COMMENT_STATUSES)[number]
 
-export const REQUEST_TYPES = ['apply_feedback', 'answer', 'rerender', 'cancel', 'apply_script', 'write_post'] as const
+export const REQUEST_TYPES = ['apply_feedback', 'answer', 'rerender', 'cancel', 'apply_script', 'write_post', 'render_timeline'] as const
 export type RequestType = (typeof REQUEST_TYPES)[number]
 
 export const PROGRESS_STATES = ['received', 'working', 'done', 'failed'] as const
@@ -78,6 +78,8 @@ export interface Request {
   draft?: boolean
   /** write_post 전용 (SPEC §16): 글을 쓸 대상 id. 비어 있으면 대상 목록 전체. 대상 id 형식에 맞는 것만 남긴다 */
   targets?: string[]
+  /** render_timeline 전용 (SPEC §21.7): 렌더할 편집 상태(편집 id, 없으면 현재 전체)·스냅샷 rev(참고)·작업용 화질·업로드용 지정 */
+  head?: string | null; rev?: number; quality?: Quality; upload?: boolean
 }
 
 export interface ProgressEvent {

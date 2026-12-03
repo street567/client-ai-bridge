@@ -119,6 +119,8 @@ export interface PublishOptions {
   upload?: boolean
   /** 이 버전의 편집 구성(SPEC §19). 주면 인코딩 전에 검증하고 versions/vNNN/timeline.json 으로 함께 게시. 틀리면 게시 전체를 거절 */
   timeline?: TimelineItem[]
+  /** 타임라인(SPEC §21)으로 만든 버전이면 timeline.json 에 함께 적을 edit(그 타임라인 전체)·render(렌더 정보) — 1.17 */
+  timelineExtra?: { edit?: Record<string, unknown>; render?: Record<string, unknown> }
 }
 
 /** 원본 파일 이름: original.<소스 확장자(소문자)>, 확장자가 없거나 이상하면 mp4 */
@@ -180,7 +182,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
     if (existsSync(scriptFile) && !isPlaceholder(scriptFile)) await copyFile(scriptFile, join(stage, 'script.json'))
     if (opts.timeline) {
       // 구성 파일: stage 안에서 tmp + rename (폴더째 공개되기 전이라 앱은 meta 와 함께만 본다)
-      const tl = buildTimeline(n, opts.timeline)
+      const tl = buildTimeline(n, opts.timeline, opts.timelineExtra)
       const tlTmp = join(stage, '.timeline.json.tmp')
       try { await writeFile(tlTmp, JSON.stringify(tl, null, 2) + '\n'); await rename(tlTmp, join(stage, 'timeline.json')) } catch (e) { await rm(stage, { recursive: true, force: true }); throw e }
     }

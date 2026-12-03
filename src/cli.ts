@@ -12,7 +12,8 @@ import {
   formatRegions, regionLegend, listComments, listProjects, listReplies, listRequests, listVersions, PROGRESS_STATES,
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
-  type CommentStatus, type ProgressState,
+  loadEditState, writeEdit, initTimeline, renderProjectTimeline, renderAndPublish, addResource, listResources, resourceFile, compactTimeline,
+  type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
 
@@ -42,6 +43,15 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   quality <project> [360p|540p|720p|1080p|--clear] [--json]   프로젝트 작업용 화질 보기·지정·해제 (SPEC §13; 값 없이 쓰면 적용 화질과 출처)
   quality --workspace <ws> [값|--clear] [--json]               워크스페이스 기본 작업용 화질 (workspace.json previewQuality)
   upload-version <project> [N|--clear] [--json]   업로드용 버전 보기·지정·해제 (SPEC §12; 지정이 없으면 원본 있는 최신 → 최신)
+  timeline <project> [--head ID] [--json]     편집 타임라인 보기 (SPEC §21: edit/ 가 있는 프로젝트) — 트랙·항목·rev·head·건너뛴 연산
+  timeline-apply <project> <ops.json> [--note N] [--canvas WxH@fps] [--force]
+                                              편집 묶음 쓰기 (ops 배열 JSON 파일). 적용 못 하는 연산이 있으면 아무것도 쓰지 않음.
+                                              타임라인이 없으면 --canvas 1080x1920@30 으로 시작
+  render <project> [--out f.mp4] [--final] [--publish] [--quality Q] [--upload] [--head ID] [--note N]
+                                              타임라인을 ffmpeg 로 렌더 (기본: 미리보기 파일만). --publish 면 최종 렌더 → 새 버전 게시
+  resources <project> [--json]                리소스 목록 (edit/resources)
+  resource-add <project> <file> [--id ID] [--kind K] [--note N]   리소스 추가 (프로젝트 resources/ 로 복사, 길이·크기·해시 기록)
+  timeline-compact <project>                  남은 편집이 많으면(50+) 10분 지난 것을 새 스냅샷으로 접기 (파일은 지우지 않음)
   script <project> [--json]                   대본 보기 (SPEC §14: 줄·시각·음성 종류·AI 음성 상태 fresh/stale/missing)
   voice <project> [--all] [--force] [--json]  AI 음성 만들기: 없거나 오래된 줄만(--all 은 전부), script.json 에 aiTextHash 기록.
                                               엔진: CLIPMENT_TTS_ENGINE > daemon.json ttsEngine > say (en Samantha, ko Yuna). 잠긴 프로젝트는 --force 없이 거부
@@ -117,7 +127,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
     },
   })
 

@@ -11,7 +11,7 @@ import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
 import { listJsonStems, listSubdirs, readJson, writeJsonNew } from './fsutil.ts'
 import {
-  COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS,
+  COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,
   type LockEvent, type Project, type ProjectListing, type Reply, type Request, type RequestType, type RequestWithState, type VersionMeta, type VersionOriginal,
 } from './types.ts'
@@ -375,6 +375,13 @@ function normalizeRequest(id: string, j: any): Request | null {
   if (str(j.authorName).trim()) req.authorName = str(j.authorName).trim()
   if (req.type === 'apply_script') req.draft = j.draft === true
   if (req.type === 'write_post') req.targets = requestTargets(j.targets)
+  if (req.type === 'render_timeline') {
+    req.head = isId(j.head) ? j.head : null
+    if (Number.isInteger(j.rev) && j.rev >= 0) req.rev = j.rev
+    const q = parseQuality(j.quality)
+    if (q) req.quality = q
+    if (j.upload === true) req.upload = true
+  }
   return req
 }
 

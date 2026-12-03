@@ -6,7 +6,11 @@ export interface TimelineItem {
   id: string; kind: string; name: string; start: number; end: number
   sourceIn?: number; role?: string; note?: string
 }
-export interface Timeline { schema: 1; version: number; created: string; items: TimelineItem[] }
+export interface Timeline {
+  schema: 1; version: number; created: string; items: TimelineItem[]
+  /** 1.17 (§21.7): 이 버전을 만든 편집 타임라인 전체와 렌더 정보 */
+  edit?: Record<string, unknown>; render?: Record<string, unknown>
+}
 
 /**
  * 게시 입력(items 배열)을 검사한다. 인코딩 전에 불려서, 틀리면 아무것도 만들기 전에 오류로 거절한다.
@@ -23,8 +27,8 @@ export function assertTimelineItems(items: unknown): asserts items is TimelineIt
   }
 }
 
-export function buildTimeline(version: number, items: TimelineItem[]): Timeline {
-  const t: Timeline = { schema: 1, version, created: new Date().toISOString(), items }
+export function buildTimeline(version: number, items: TimelineItem[], extra?: { edit?: Record<string, unknown>; render?: Record<string, unknown> }): Timeline {
+  const t: Timeline = { schema: 1, version, created: new Date().toISOString(), items, ...(extra?.edit ? { edit: extra.edit } : {}), ...(extra?.render ? { render: extra.render } : {}) }
   assertValid('timeline', t, `v${version} timeline.json`)
   return t
 }
