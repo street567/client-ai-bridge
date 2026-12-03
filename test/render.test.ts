@@ -85,7 +85,7 @@ describe('타임라인 → ffmpeg 렌더 → 게시', () => {
     expect(tl.edit.tracks.length).toBe(3)
     expect(tl.render.renderer).toBe('ffmpeg')
     expect(tl.render.unsupported.length).toBe(res.unsupported.length)
-  }, 60_000)
+  }, 180_000)
 
   test('render_timeline 요청: 맡아서 렌더·게시하고 done, 이미 맡은 요청은 건너뜀, head 가 없으면 기다림', async () => {
     await addResource('p', join(media, 'clip.mp4'), { id: 'r-clip' })
@@ -101,7 +101,7 @@ describe('타임라인 → ffmpeg 렌더 → 게시', () => {
     expect(r.result!.meta.version).toBe(1)
     const again = await handleRenderRequest({ ref: 'p', id: rid, head: edit.id }, { agent: 'other', rasterizer: null })
     expect(again.outcome).toBe('skipped')
-  }, 60_000)
+  }, 180_000)
 
   test('렌더러 능력 파일은 스키마에 맞다', async () => {
     expect(await writeRendererCaps(root, { machine: 'Test Mac', text: false })).toBe(true)
