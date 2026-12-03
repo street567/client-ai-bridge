@@ -8,7 +8,7 @@ import {
   settleProposals, touchAgentInfo, ValidationError, writeJsonNew, writePost, setUploadVersion,
 } from '../src/core/index.ts'
 import { Daemon } from '../src/daemon/daemon.ts'
-import { appWrite, iso, tempRoot, uid } from './helpers.ts'
+import { appWrite, iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 
 const SPEC = join(import.meta.dir, '../spec')
 const saved = { ...process.env }
@@ -199,7 +199,7 @@ describe('활동 기록 (SPEC §18) — 도구가 스스로 남긴다', () => {
 
 describe('플러그인 버전 파일 (SPEC §18)', () => {
   test('데몬은 tick 마다(처음 한 번) 모든 워크스페이스에 자기 버전을 남긴다', async () => {
-    const d = new Daemon({ logger: { log: () => {} } as any, noWatch: true, notifier: async () => {}, config: () => ({ notify: false, autoRun: 'off' } as any) })
+    const d = new Daemon({ env: fakeEnv(), logger: { log: () => {} } as any, noWatch: true, notifier: async () => {}, config: () => ({ notify: false, autoRun: 'off' } as any) })
     await d.tick()
     expect(JSON.parse(readFileSync(agentInfoFile(A), 'utf8'))).toMatchObject({ version: PLUGIN_VERSION, machine: 'Studio Mac' })
   })

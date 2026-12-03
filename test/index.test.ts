@@ -18,6 +18,7 @@ beforeEach(() => {
   root = join(tmp, 'root'); mkdirSync(root)
   delete process.env.CLIPREV_ROOT
   process.env.CLIPREV_CONFIG = join(tmp, 'cfg', 'workspaces.json')
+  process.env.CLIPMENT_ALLOW_LOCAL = '1' // 임시 폴더(클라우드 아님) 탈출구
 })
 afterEach(() => { process.env = { ...saved } })
 

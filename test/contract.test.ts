@@ -6,7 +6,7 @@ import {
   newerContractMessage, parseContract, pendingRequests, publishVersion, setLock, SUPPORTED, ValidationError, waitForRequests,
 } from '../src/core/index.ts'
 import { Daemon } from '../src/daemon/daemon.ts'
-import { iso, tempRoot, uid } from './helpers.ts'
+import { iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 
 const saved = { ...process.env }
 let root: string
@@ -106,7 +106,7 @@ describe('더 새 major 워크스페이스', () => {
     mkProject(); wsJson(root, '2.0')
     const lines: string[] = []
     const logger: any = { log: (_l: string, m: string) => lines.push(m) }
-    const d = new Daemon({ logger, noWatch: true, notifier: async () => {}, config: () => ({ notify: false, autoRun: 'off' } as any) })
+    const d = new Daemon({ env: fakeEnv(), logger, noWatch: true, notifier: async () => {}, config: () => ({ notify: false, autoRun: 'off' } as any) })
     await d.tick(); await d.tick()
     expect(lines.filter(m => m.includes('더 새 계약')).length).toBe(1)
     const st = JSON.parse(readFileSync(join(process.env.CLIPMENT_HOME!, 'state.json'), 'utf8'))

@@ -11,7 +11,7 @@ import { buildJobCommand, runJob, claimRequest } from '../src/daemon/autorun.ts'
 import { buildPlist, installDaemon, LABEL } from '../src/daemon/launchd.ts'
 import { Daemon, nextInterval } from '../src/daemon/daemon.ts'
 import { DEFAULT_CONFIG, loadDaemonConfig, type DaemonConfig } from '../src/daemon/config.ts'
-import { appWrite, iso, tempRoot, uid } from './helpers.ts'
+import { appWrite, iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 
 const saved = { ...process.env }
 let home: string
@@ -237,7 +237,7 @@ describe('Daemon.tick', () => {
     const notes: { title: string; body: string }[] = []
     const jobs: string[][] = []
     const runner: Runner = async (cmd, args) => { jobs.push([cmd, ...args]); return { code: 0, signal: null, timedOut: false, output: '' } }
-    const d = new Daemon({ notifier: async (title, body) => { notes.push({ title, body }) }, runner, config: cfg(over), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: process.cwd(), ...extra })
+    const d = new Daemon({ env: fakeEnv(), notifier: async (title, body) => { notes.push({ title, body }) }, runner, config: cfg(over), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: process.cwd(), ...extra })
     return { d, notes, jobs }
   }
 

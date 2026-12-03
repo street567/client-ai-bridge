@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { readFileSync } from 'node:fs'
 import { statePath } from './daemon/util.ts'
 import { pidAlive } from './daemon/lock.ts'
+import { realEnvDeps } from './daemon/envcheck.ts'
 import { allPending, buildHealthReport, pickUnclaimed, RepushTracker, repushText, selectRepush, startHeartbeat } from './daemon/health.ts'
 import { loadDaemonConfig } from './daemon/config.ts'
 import {
@@ -140,10 +141,10 @@ mcp.registerTool('add_comment', {
 }))
 
 mcp.registerTool('report_progress', {
-  description: '요청 진행 상황을 폰에 알림 (received|working|done|failed).',
-  inputSchema: { project, requestId: z.string(), state: z.enum(PROGRESS_STATES), message: z.string().optional() },
-}, safe(async ({ project, requestId, state, message }) =>
-  ok(await addProgress(project, requestId, state, message ?? '', agentName()))))
+  description: '요청 진행 상황을 폰에 알림 (received|working|done|failed). failed 면 message 에 이유와 해결 방법을 적고, 알면 code(SPEC §20: ffmpeg_missing·cloud_offline·cloud_full·claude_login·timeout·job_error 등)를 넣는다.',
+  inputSchema: { project, requestId: z.string(), state: z.enum(PROGRESS_STATES), message: z.string().optional(), code: z.string().regex(/^[a-z0-9_]{1,40}$/).optional() },
+}, safe(async ({ project, requestId, state, message, code }) =>
+  ok(await addProgress(project, requestId, state, message ?? '', agentName(), { code }))))
 
 mcp.registerTool('propose_project', {
   description: '새 프로젝트를 "제안"한다(폴더를 만들지 않음). 사용자가 아이폰 앱에서 승인해야 맥이 만든다(SPEC §17). project 는 "<워크스페이스>/<slug>" (워크스페이스를 짐작하지 말고 사람이 말한 곳만; 모르면 먼저 묻는다). 응답 status=proposed 면 승인 대기 — 승인 알림(proposal_decided)을 받기 전에는 publish_version 하지 않는다.',
@@ -285,8 +286,8 @@ mcp.registerTool('daemon_status', {
 }))
 
 mcp.registerTool('health', {
-  description: '처리 상태 점검: 데몬 설치/실행, 살아 있는 채널 모드 세션(pid/cwd/lastBeat), 미처리(아무도 안 잡은) 요청과 경과 시간, 요청 없이 오래 열려 있는 코멘트. ok=false 면 issues 를 사용자에게 알린다.',
-}, safe(async () => ok(await buildHealthReport({ cfg: loadDaemonConfig() }))))
+  description: '처리 상태 점검: 컴퓨터 상태 문제(problems: claude 설치·로그인, ffmpeg, 클라우드 폴더·연결·공간, SPEC §20 code + 해결 방법), 데몬 설치/실행, 살아 있는 채널 모드 세션(pid/cwd/lastBeat), 미처리(아무도 안 잡은) 요청과 경과 시간, 요청 없이 오래 열려 있는 코멘트. ok=false 면 issues 를 사용자에게 알린다.',
+}, safe(async () => ok(await buildHealthReport({ cfg: loadDaemonConfig(), env: realEnvDeps() }))))
 
 mcp.registerTool('wait_for_requests', {
   description: '폰에서 온 대기 요청(진행 이벤트가 없거나 received 뿐인 것)을 기다림. 화이트리스트 type 만 반환. 최대 timeout_sec(기본 600) 동안 롱폴. 시간 초과 시 빈 배열. 각 요청의 preferences 는 그 프로젝트의 작업 지침(프로젝트+워크스페이스, 없으면 null).',

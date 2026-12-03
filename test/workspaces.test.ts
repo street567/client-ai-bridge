@@ -33,6 +33,7 @@ beforeEach(() => {
   delete process.env.CLIPREV_ROOT
   delete process.env.CLIPREV_ALLOW_AUTHORS
   process.env.CLIPREV_CONFIG = cfg
+  process.env.CLIPMENT_ALLOW_LOCAL = '1' // 임시 폴더(클라우드 아님) 탈출구
 })
 afterEach(() => { process.env = { ...saved } })
 

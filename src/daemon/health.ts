@@ -6,6 +6,7 @@ import {
 } from '../core/index.ts'
 import { DEFAULT_CONFIG, type DaemonConfig } from './config.ts'
 import { daemonStatus } from './launchd.ts'
+import { BLOCKING, checkGlobal, checkWorkspace, type EnvDeps } from './envcheck.ts'
 import { pidAlive } from './lock.ts'
 import { clipmentHome, TtlCache } from './util.ts'
 
@@ -194,9 +195,13 @@ export interface HealthReport {
   staleComments: StaleComment[]
   issues: string[]
   ok: boolean
+  /** 컴퓨터 상태 문제 (SPEC §20, env 를 줬을 때만) */
+  problems?: { workspace?: string; code: string; message: string; fix?: string }[]
 }
 
-export interface HealthOpts { now?: number; cfg?: DaemonConfig; skipComments?: boolean; daemon?: HealthReport['daemon']; alive?: (pid: number) => boolean }
+export interface HealthOpts { now?: number; cfg?: DaemonConfig; skipComments?: boolean; daemon?: HealthReport['daemon']; alive?: (pid: number) => boolean
+  /** 주면 claude·ffmpeg·클라우드 점검도 한다 (clipment health / MCP health). 데몬의 주기 점검은 주지 않는다 */
+  env?: EnvDeps }
 
 export async function buildHealthReport(o: HealthOpts = {}): Promise<HealthReport> {
   const now = o.now ?? Date.now()
@@ -216,7 +221,13 @@ export async function buildHealthReport(o: HealthOpts = {}): Promise<HealthRepor
   const overdue = unclaimed.filter(u => u.ageMin >= cfg.unclaimedRepushMin)
   if (overdue.length) issues.push(`${cfg.unclaimedRepushMin}분 넘게 미처리인 요청 ${overdue.length}건`)
   if (staleComments.length) issues.push(`요청 없이 ${cfg.orphanCommentMin}분 넘게 열려 있는 코멘트 ${staleComments.length}개`)
-  return { checkedAt: new Date(now).toISOString(), daemon, sessions, liveSessions: live, unclaimed, staleComments, issues, ok: issues.length === 0 }
+  let problems: HealthReport['problems']
+  if (o.env) {
+    problems = (await checkGlobal(cfg.autoRun, o.env)).map(p => ({ ...p }))
+    for (const w of workspaces()) for (const p of checkWorkspace(w.path, o.env)) problems.push({ workspace: w.name, ...p })
+    for (const p of problems) if (BLOCKING.includes(p.code as never)) issues.push(`${p.workspace ? `${p.workspace}: ` : ''}${p.message} — 해결: ${p.fix ?? ''}`.trim())
+  }
+  return { checkedAt: new Date(now).toISOString(), daemon, sessions, liveSessions: live, unclaimed, staleComments, issues, ok: issues.length === 0, ...(problems ? { problems } : {}) }
 }
 
 /** " · 서버 v0.4.1 (세션 시작 v0.4.0)" — 옛 하트비트(필드 없음)면 빈 문자열 */
@@ -235,6 +246,10 @@ export function formatHealth(r: HealthReport): string {
   for (const u of r.unclaimed) L.push(`  ${u.ref} ${u.type} v${u.version} ${u.ageMin}분 경과 agent=${u.agent || '-'} — ${u.id}`)
   L.push(`요청 없는 열린 코멘트: ${r.staleComments.length}개`)
   for (const c of r.staleComments.slice(0, 20)) L.push(`  ${c.ref} v${c.version} ${c.ageMin}분 경과 — ${c.text} (${c.commentId})`)
+  if (r.problems) {
+    L.push(`컴퓨터 상태 문제: ${r.problems.length}개`)
+    for (const p of r.problems) L.push(`  [${p.code}]${p.workspace ? ` ${p.workspace}:` : ''} ${p.message}${p.fix ? ` — 해결: ${p.fix}` : ''}`)
+  }
   L.push(r.ok ? '상태: 정상' : `상태: 확인 필요\n${r.issues.map(i => `  - ${i}`).join('\n')}`)
   return L.join('\n')
 }

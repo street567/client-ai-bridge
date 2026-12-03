@@ -9,6 +9,7 @@ import { readJson, writeJsonNew } from './fsutil.ts'
 import { listWorkspaceProjects } from './store.ts'
 import { CONTRACT_STAMP } from './contract.ts'
 import { assertValidFile } from './validate.ts'
+import { isCloudPath } from './platform.ts'
 
 export interface WorkspaceStatus extends Workspace { reachable: boolean; projects: number }
 
@@ -31,8 +32,19 @@ export async function workspaceStatuses(): Promise<WorkspaceStatus[]> {
   return out
 }
 
-export async function addWorkspace(path: string, opts: { name?: string; allowAuthors?: string[] } = {}): Promise<Workspace> {
+/** 클라우드 아닌 폴더 허용(개발·시험용 탈출구): --allow-local 또는 CLIPMENT_ALLOW_LOCAL=1 */
+export const allowLocalFromEnv = () => process.env.CLIPMENT_ALLOW_LOCAL?.trim() === '1'
+
+export const NOT_CLOUD_MESSAGE = (abs: string) =>
+  `클라우드 저장소 폴더가 아닙니다: ${abs}\n` +
+  '원본·편집 영상은 iCloud Drive·Google Drive·Dropbox·OneDrive 같은 클라우드 폴더에 두어야 폰에서 볼 수 있습니다(SPEC §0).\n' +
+  '맥: ~/Library/Mobile Documents/com~apple~CloudDocs/… (iCloud Drive) 또는 ~/Library/CloudStorage/… (clipment workspaces add --google|--dropbox|--onedrive).\n' +
+  '개발·시험용으로만 로컬 폴더를 쓰려면 --allow-local (또는 CLIPMENT_ALLOW_LOCAL=1).'
+
+export async function addWorkspace(path: string, opts: { name?: string; allowAuthors?: string[]; allowLocal?: boolean } = {}): Promise<Workspace> {
   const abs = resolve(path.startsWith('~/') ? join(process.env.HOME ?? '', path.slice(2)) : path)
+  // 새 워크스페이스는 클라우드 폴더만 (SPEC §7, 1.16). 이미 등록된 로컬 워크스페이스는 그대로 동작(상태에 경고만)
+  if (!(opts.allowLocal || allowLocalFromEnv()) && !isCloudPath(abs)) throw new ValidationError(NOT_CLOUD_MESSAGE(abs))
   if (existsSync(join(abs, 'project.json')))
     throw new ValidationError('프로젝트 폴더가 아니라 워크스페이스 폴더를 지정하세요 (이 폴더에는 project.json 이 있습니다)')
   const name = opts.name ?? (basename(abs) || 'workspace')

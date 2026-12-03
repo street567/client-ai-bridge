@@ -388,6 +388,7 @@ export async function listProgress(slug: string, requestId: string): Promise<Pro
     out.push({
       schema: num(j.schema, 1), id: stem, requestId, state: j.state,
       message: str(j.message), agent: str(j.agent), created: str(j.created),
+      ...(typeof j.code === 'string' && j.code ? { code: j.code } : {}),
     })
   }
   return out.sort(byCreated)
@@ -418,6 +419,7 @@ export async function listRequests(slug: string, opts: { pendingOnly?: boolean }
 
 export async function addProgress(
   slug: string, requestId: string, state: ProgressState, message: string, agent: string,
+  opts: { code?: string } = {},
 ): Promise<ProgressEvent> {
   await assertWorkspaceWritable(resolveProject(slug).workspace.path)
   assertId(requestId, 'requestId')
@@ -426,7 +428,8 @@ export async function addProgress(
   if (!existsSync(safeJoin(requestsDir(slug), requestId + '.json'))) throw new ValidationError(`요청 없음: ${requestId}`)
   const id = randomUUID()
   const created = nextIso(await listProgress(slug, requestId))
-  const e: ProgressEvent = { schema: 1, id, requestId, state, message, agent, created }
+  // code (SPEC §20, 1.16): failed 일 때 실패 이유의 짧은 이름. 형식은 스키마가 검사한다
+  const e: ProgressEvent = { schema: 1, id, requestId, state, message, agent, created, ...(opts.code ? { code: opts.code } : {}) }
   await writeJsonNew(join(progressDir(slug, requestId), id + '.json'), e)
   await logProjectActivity(slug, { action: 'progress', agent, summary: `진행 ${state}${message ? `: ${message}` : ''}` })
   return e

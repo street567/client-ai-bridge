@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { AUTO_RUNS, type AutoRun } from './autorun.ts'
 import { TTS_ENGINES } from '../core/tts.ts'
+import { currentPlatform, defaultTtsEngineFor } from '../core/platform.ts'
 import { daemonConfigPath } from './util.ts'
 
 export interface DaemonConfig {
@@ -11,9 +12,11 @@ export interface DaemonConfig {
   /** 헬스 체크 */
   /** 릴리스 코드 자동 업데이트 (기본 꺼짐). 켜면 릴레이가 새 서버로 갈아 끼우고 데몬이 새 릴리스를 자동 적용 */
   autoUpdate: boolean
+  /** 컴퓨터 상태 파일(SPEC §20 .clipment/status/<machine>.json)을 다시 쓰는 간격(초, 기본 300) */
+  heartbeatSec: number
   healthCheckMs: number; unclaimedRepushMin: number; unclaimedNotifyMin: number; sessionStaleMin: number; sessionAlertRepeatMin: number; orphanCommentMin: number
 }
-export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: 'say', autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
+export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: defaultTtsEngineFor(currentPlatform()), heartbeatSec: 300, autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
   healthCheckMs: 60_000, unclaimedRepushMin: 3, unclaimedNotifyMin: 10, sessionStaleMin: 2, sessionAlertRepeatMin: 30, orphanCommentMin: 30,
 }
 
@@ -30,6 +33,7 @@ export function loadDaemonConfig(file = daemonConfigPath()): DaemonConfig {
     notify: j.notify === false ? false : true,
     // 기본 켜짐: 없는 파일·없는 필드는 true, 명시적 false 만 끔. 깨진(파싱 불가) 파일은 안전하게 false (relay/lib.ts readAutoUpdate 와 같음)
     autoUpdate: broken ? false : j.autoUpdate !== false,
+    heartbeatSec: Math.round(num(j.heartbeatSec, c.heartbeatSec, 30, 3600)),
     pollMs: num(j.pollMs, c.pollMs, 1000, 600_000),
     maxPollMs: num(j.maxPollMs, c.maxPollMs, 1000, 600_000),
     maxAgeMin: num(j.maxAgeMin, c.maxAgeMin, 1, 100_000),

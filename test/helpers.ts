@@ -8,6 +8,7 @@ export function tempRoot(): string {
   process.env.CLIPREV_ROOT = d
   process.env.CLIPREV_CONFIG = join(d, '..', `cliprev-cfg-${basename(d)}.json`) // 실제 ~/.config 보호
   process.env.CLIPMENT_HOME ??= join(d, '..', `clipment-home-${basename(d)}`) // 실제 ~/.clipment 보호 (채널 하트비트 등)
+  process.env.CLIPMENT_ALLOW_LOCAL = '1' // 임시 폴더는 클라우드가 아니므로 workspaces add 탈출구 (클라우드 강제는 zero.test.ts 가 따로 시험)
   return d
 }
 
@@ -21,3 +22,15 @@ export function appWrite(root: string, slug: string, rel: string, obj: unknown) 
 
 export const uid = () => randomUUID()
 export const iso = (offsetSec = 0) => new Date(Date.now() + offsetSec * 1000).toISOString()
+
+/** 가짜 환경 점검 (실제 claude/ffmpeg/디스크에 기대지 않음). 기본: 모두 설치·로그인, 클라우드 폴더, 공간 넉넉 */
+export function fakeEnv(over: Partial<import('../src/daemon/envcheck.ts').EnvDeps> & { loggedIn?: boolean | null; missing?: string[] } = {}): import('../src/daemon/envcheck.ts').EnvDeps {
+  const { loggedIn = true, missing = [], ...rest } = over
+  return {
+    platform: { os: 'darwin', home: '/Users/t', env: {} },
+    which: n => (missing.includes(n) ? null : `/usr/bin/${n}`),
+    exec: async () => (loggedIn === null ? { code: 1, out: 'unknown command' } : { code: loggedIn ? 0 : 1, out: JSON.stringify({ loggedIn }) }),
+    exists: () => true, canList: () => true, freeBytes: () => 100 * 1024 ** 3, isCloud: () => true,
+    ...rest,
+  }
+}

@@ -10,7 +10,7 @@ import {
 import { Daemon } from '../src/daemon/daemon.ts'
 import { DEFAULT_CONFIG, loadDaemonConfig } from '../src/daemon/config.ts'
 import { Logger } from '../src/daemon/util.ts'
-import { appWrite, iso, tempRoot, uid } from './helpers.ts'
+import { appWrite, iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 
 const saved = { ...process.env }
 let home: string
@@ -151,7 +151,7 @@ describe('daemon.healthCheck / buildHealthReport / CLI', () => {
     const id = uid()
     appWrite(root, 'demo', `requests/${id}.json`, { schema: 1, type: 'apply_feedback', version: 1, commentIds: null, agent: '', message: '', created: iso(-11 * 60) })
     const notes: string[] = []
-    const d = new Daemon({ notifier: async (_t, b) => { notes.push(b) }, config: () => ({ ...DEFAULT_CONFIG, autoRun: 'off' }), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: process.cwd() })
+    const d = new Daemon({ env: fakeEnv(), notifier: async (_t, b) => { notes.push(b) }, config: () => ({ ...DEFAULT_CONFIG, autoRun: 'off' }), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: process.cwd() })
     await d.healthCheck()
     expect(notes.length).toBe(2) // 오래 미처리 + 세션 없음
     expect(notes.some(n => n.includes('처리 세션이 꺼져 있어요'))).toBe(true)

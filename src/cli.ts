@@ -20,7 +20,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   <project> = <워크스페이스>/<프로젝트> 또는 (유일할 때) <프로젝트>
 
   workspaces [--json]                         등록된 워크스페이스 (이름/경로/접근 가능/프로젝트 수)
-  workspaces add <path> [--name X] [--allow 개미,나]
+  workspaces add <path> [--name X] [--allow 개미,나] [--allow-local]
+                                              클라우드 폴더(iCloud Drive·~/Library/CloudStorage)만 받음. --allow-local(또는 CLIPMENT_ALLOW_LOCAL=1)은 개발·시험용
   workspaces add --google|--dropbox|--onedrive [--account 이메일일부] [--sub ClipReview] [--create] [--name X]
                                               (~/Library/CloudStorage 자동 감지; 폴더가 없으면 --create 로 생성)
   workspaces remove <name>                    설정에서만 제거 (파일은 지우지 않음)
@@ -72,6 +73,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   daemon logs [--lines N] [--follow]
   daemon config [--auto-run off|claude|codex] [--job-timeout 분] [--tts-engine say|openai|elevenlabs]   ~/.config/clipment/daemon.json
   health [--json]              데몬/채널 세션/미처리 요청/요청 없는 코멘트 점검 (확인 필요하면 종료 코드 1)
+  doctor [--json]              컴퓨터 상태 점검: claude 설치·로그인, codex, ffmpeg, 클라우드 폴더·연결·공간 + 해결 방법 (SPEC §20, 막는 문제가 있으면 종료 코드 1)
   update                       최신 릴리스로 업데이트하고 데몬을 재시작 (+ claude 플러그인 갱신, CLIPMENT_SKIP_PLUGIN_UPDATE=1 이면 생략)
   update --check               새 릴리스가 있는지만 확인 (아무것도 바꾸지 않음)
   update --rollback            마지막 자동 적용 전 버전으로 되돌리고 그 버전을 나쁜 버전으로 기록
@@ -115,7 +117,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' },
     },
   })
 
@@ -126,7 +128,7 @@ async function main() {
         const prov: CloudProvider | undefined = o.google ? 'google' : o.dropbox ? 'dropbox' : o.onedrive ? 'onedrive' : undefined
         const path = prov ? resolveCloudWorkspace(prov, { account: o.account, sub: o.sub, create: o.create }) : need(p[1], 'path')
         const defName = prov ? { google: '구글', dropbox: 'dropbox', onedrive: 'onedrive' }[prov] : undefined
-        const w = await addWorkspace(path, { name: o.name ?? defName, allowAuthors: o.allow?.split(',') })
+        const w = await addWorkspace(path, { name: o.name ?? defName, allowAuthors: o.allow?.split(','), allowLocal: !!o['allow-local'] })
         if (prov === 'google') console.error('참고: 구글 드라이브 "스트리밍" 모드는 파일이 온라인 전용이라 늦게 내려받아질 수 있습니다. "미러링" 모드를 권장합니다.')
         if (o.json) return json(w)
         console.log(`워크스페이스 추가됨: ${w.name} — ${w.path}${w.allowAuthors ? ` (허용: ${w.allowAuthors.join(',')})` : ''}`)
@@ -448,9 +450,23 @@ async function main() {
     case 'health': {
       const H = await import('./daemon/health.ts')
       const { loadDaemonConfig } = await import('./daemon/config.ts')
-      const r = await H.buildHealthReport({ cfg: loadDaemonConfig() })
+      const { realEnvDeps } = await import('./daemon/envcheck.ts')
+      const r = await H.buildHealthReport({ cfg: loadDaemonConfig(), env: realEnvDeps() })
       if (o.json) json(r); else console.log(H.formatHealth(r))
       if (!r.ok) process.exitCode = 1
+      return
+    }
+    case 'doctor': {
+      // 컴퓨터 상태 점검 (SPEC §20): 폰에 보이는 것과 같은 문제와 해결 방법
+      const E = await import('./daemon/envcheck.ts')
+      const { loadDaemonConfig } = await import('./daemon/config.ts')
+      const cfg = loadDaemonConfig()
+      const env = E.realEnvDeps()
+      const global = await E.checkGlobal(cfg.autoRun, env)
+      const perWs = workspaces().map(w => ({ name: w.name, path: w.path, problems: E.checkWorkspace(w.path, env) }))
+      if (o.json) json({ autoRun: cfg.autoRun, problems: global, workspaces: perWs })
+      else console.log(E.formatProblems(global, perWs))
+      if ([...global, ...perWs.flatMap(w => w.problems)].some(p => E.BLOCKING.includes(p.code))) process.exitCode = 1
       return
     }
     case 'update':
@@ -480,6 +496,12 @@ async function daemonCmd(sub: string | undefined, o: Record<string, any>) {
   const { AUTO_RUNS } = await import('./daemon/autorun.ts')
   const { logPath } = await import('./daemon/util.ts')
   const cli = join(APP_DIR, 'src/cli.ts')
+  // 맥은 launchd(예전과 같음). 윈도우 작업 스케줄러 등 아직 없는 백엔드는 분명히 알리고 끝낸다
+  const { serviceBackend } = await import('./daemon/service.ts')
+  const svc = serviceBackend()
+  if (!svc.supported && ['install', 'uninstall', 'stop', 'restart', 'status'].includes(sub ?? '')) {
+    console.error(svc.unsupportedMessage); process.exitCode = 1; return
+  }
   const reportOrphans = async (orphans: number[]) => {
     if (!orphans.length) return
     console.log(`고아 daemon 프로세스: ${orphans.join(', ')}`)

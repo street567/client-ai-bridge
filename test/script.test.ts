@@ -11,7 +11,7 @@ import {
 import { configuredTtsEngine, DEFAULT_CONFIG } from '../src/daemon/config.ts'
 import { Daemon } from '../src/daemon/daemon.ts'
 import { Logger } from '../src/daemon/util.ts'
-import { appWrite, iso, tempRoot, uid } from './helpers.ts'
+import { appWrite, iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 
 const FF = '/opt/homebrew/bin/ffmpeg'
 const saved = { ...process.env }
@@ -361,7 +361,7 @@ describe('요청 화이트리스트 apply_script', () => {
 })
 
 describe('daemon 대본 점검 (scriptPass)', () => {
-  const mkDaemon = (eng: TtsEngine) => new Daemon({ tts: eng, noWatch: true, logger: new Logger(join(work, 'd.log')), config: () => ({ ...DEFAULT_CONFIG }) })
+  const mkDaemon = (eng: TtsEngine) => new Daemon({ env: fakeEnv(), tts: eng, noWatch: true, logger: new Logger(join(work, 'd.log')), config: () => ({ ...DEFAULT_CONFIG }) })
 
   test('script.json 이 바뀐 프로젝트만 음성을 만들고, 자기 write-back 으로 루프 돌지 않음', async () => {
     await mkScript('dp', [L({ text: 'One.' }), L({ start: 2, text: 'Two.' })])

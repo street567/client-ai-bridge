@@ -83,6 +83,8 @@ export interface Request {
 export interface ProgressEvent {
   schema: number; id: string; requestId: string; state: ProgressState
   message: string; agent: string; created: string
+  /** 실패 이유 code (SPEC §20, 1.16 선택) */
+  code?: string
 }
 
 /** 요청의 현재 상태: 가장 최근 이벤트의 state, 없으면 'pending'(대기) */

@@ -15,12 +15,12 @@ import { assertTimelineItems, buildTimeline, type TimelineItem } from './timelin
 import { agentName } from './wait.ts'
 import { buildDrawboxFilter } from './regions.ts'
 import { getEffectiveQuality } from './quality.ts'
+import { findBin } from './platform.ts'
 import { parseQuality, type Quality, type Region, type VersionMeta } from './types.ts'
 
-const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin']
+/** 실행 파일 경로 (플랫폼별 알려진 폴더 → 없으면 PATH 에 맡김, platform.ts) */
 export function bin(name: string): string {
-  for (const d of BIN_DIRS) if (existsSync(join(d, name))) return join(d, name)
-  return name
+  return findBin(name)
 }
 
 export function run(cmd: string, args: string[]): Promise<{ code: number; out: Buffer; err: string }> {

@@ -1,5 +1,16 @@
 # 변경 이력
 
+## Unreleased (0.12.0) — 제로 터미널 1단계 (+2단계 준비)
+- **컴퓨터 상태 (계약 1.16, SPEC §20)**: 데몬이 시작 때와 `heartbeatSec`(daemon.json, 기본 300초, 30~3600)마다 등록된 모든 워크스페이스에 `.clipment/status/<기기>.json`(`autoRun`·`agentVersion`·`problems[]{code,message,fix}`)을 다시 씀(내용이 같아도 `updated` 갱신, 쓰기 전 스키마 검증, 읽기 전용 워크스페이스·접근 불가 폴더는 건너뜀). 폰이 "연결됨 / 꺼져 있음 / 로그인 필요"와 해결 방법을 보여 준다.
+- **환경 점검** `src/daemon/envcheck.ts`: claude 설치·로그인(`claude auth status` JSON, 판단 못 하면 문제로 보지 않음), autoRun=codex 면 codex, ffmpeg, 워크스페이스가 클라우드 폴더인지·접근되는지·남은 공간(1GB 미만이면 `cloud_full`), `autorun_off`(정보). 바깥 세계는 주입(EnvDeps). 작업 출력의 로그인 만료 흔적은 기억해 상태에 `claude_login` 으로 보이되(6시간 또는 다음 성공까지), 실행 자체는 막지 않음(다시 로그인했는지 확인할 길이 막히지 않게).
+- **자동 처리 실행 전 점검**: 막는 문제(claude 없음·로그인 안 됨·codex 없음·ffmpeg 없음·클라우드 접근 불가·공간 부족)가 있으면 AI 를 띄우지 않고 `failed` + `code` + 이유·해결 방법. 작업 실패도 `code`(`claude_login`·`timeout`·`job_error`)와 해결 방법을 남김. progress 에 선택 `code`(MCP `report_progress` 도 `code` 받음).
+- **`apply_script` 자동 처리**(AUTO_TYPES). 초안은 script_set 만, 아니면 음성→나레이션→게시. python 은 여전히 허용하지 않으므로 ffmpeg 에 drawtext/subtitles 가 없으면 자막 없이 게시하고 done 에 적음. `write_post` 는 여전히 제외.
+- **새 워크스페이스는 클라우드 폴더만**: `clipment workspaces add` 가 iCloud Drive·`~/Library/CloudStorage` 밖을 거부(심볼릭 링크는 실제 경로로 판단). 탈출구 `--allow-local` / `CLIPMENT_ALLOW_LOCAL=1`. 기존 워크스페이스는 그대로(상태에 `cloud_not_cloud` 경고만).
+- **install.sh**: 새 설치(daemon.json 에 autoRun 이 없을 때)에서만 "자동 처리를 켤까요? (기본 N)"를 이 컴퓨터에서 AI 가 실행되고 구독 사용량을 쓴다는 설명과 함께 묻는다. `CLIPMENT_ASSUME_NO`·비대화형은 N, `--yes` 는 y(claude 가 있을 때만), `--update` 는 묻지 않음. 기존 설정의 autoRun 은 절대 바꾸지 않음.
+- **`clipment doctor [--json]`**: 같은 문제와 해결 방법 출력(막는 문제가 있으면 종료 코드 1). `clipment health`·MCP `health` 에도 `problems` 포함(데몬의 1분 헬스 체크는 그대로 — claude 를 실행하지 않음).
+- **플랫폼 계층(2단계 준비, 윈도우 실기 검증 안 됨)** `src/core/platform.ts`: ffmpeg 찾기(맥 `/opt/homebrew/bin`·`/usr/local/bin` 그대로, 윈도우 `.exe`·winget·scoop·choco), 클라우드 폴더 목록(윈도우 OneDrive·Dropbox·iCloudDrive·Google Drive 가상 드라이브), 기본 음성 엔진(맥 say, 윈도우 새 엔진 `sapi` = PowerShell System.Speech), 알림(맥 osascript, 윈도우 PowerShell 풍선, 리눅스 notify-send), 데몬 서비스(`src/daemon/service.ts`: 맥 launchd, 윈도우 작업 스케줄러는 "아직 지원하지 않음"을 분명히 알림), 홈 폴더(윈도우 `%LOCALAPPDATA%\Clipment`). 모두 Platform 주입으로 맥에서 단위 시험.
+- 지원 계약 1.16(`SUPPORTED`), spec 동기화.
+
 ## Unreleased (0.11.0)
 - **리소스 = 버전의 편집 구성 (계약 1.15, SPEC §19)**. `publish_version` 에 선택 `timeline`(항목 `{id,kind,name,start,end,sourceIn?,role?,note?}` 배열), CLI `clipment publish … --timeline <file.json>`(배열 또는 `{items}`). 주면 `src/core/timeline.ts` 가 **인코딩 전에** 검증(스키마: 이름에 경로 금지·id 형식 등 + id 중복·`end<=start` 거절)하고, 틀리면 **게시 전체를 거절**(아무것도 안 만들어짐 — AI 가 고쳐 다시 호출). 통과하면 `versions/vNNN/timeline.json` 을 stage 폴더 안에서 tmp+rename 으로 쓴 뒤 폴더째 공개하므로 meta·미리보기와 함께만 보임(불변). 스키마는 `validate.ts` 에 정적 import 로 추가(server.ts 동적 import 금지 유지).
 - 활동 기록 요약에 리소스 개수("v7 게시 (720p, 리소스 6개)"). 코멘트의 `resource {id,name?,kind?}` 를 `list_comments`/`get_thread` 결과에 그대로 싣고(`Comment.resource`), MCP 지침·`skills/apply-feedback` 에 "timeline 에 실제로 쓴 요소만(파일 이름만, 새 영상 시각, 짐작 금지)", "resource 가 있으면 그 요소가 정확한 대상" 안내 추가. 지원 계약 1.15.

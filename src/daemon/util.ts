@@ -1,11 +1,12 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { currentPlatform, defaultClipmentHome } from '../core/platform.ts'
 
 /** 데몬 홈 (~/.clipment). 테스트/스모크는 HOME 이나 CLIPMENT_HOME 으로 돌린다. */
 export function clipmentHome(): string {
   const e = process.env.CLIPMENT_HOME
-  return e && e.trim() ? e : join(homedir(), '.clipment')
+  return e && e.trim() ? e : defaultClipmentHome(currentPlatform()) // 맥: ~/.clipment
 }
 export const statePath = () => join(clipmentHome(), 'state.json')
 export const lockPath = () => join(clipmentHome(), 'daemon.lock')

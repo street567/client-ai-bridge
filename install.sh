@@ -66,6 +66,34 @@ ask() {
   case "$ans" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
 }
 
+# --- setup_autorun BEGIN (test/install-autorun.test.ts 가 이 블록만 떼어 시험한다) ---
+# 자동 처리(데몬이 요청마다 claude 를 잠깐 실행) 켜기. 이 컴퓨터에서 AI 가 스스로 실행되고 구독 사용량을 쓰므로 동의를 받아서만 켠다(기본 N).
+# 이미 daemon.json 에 autoRun 이 있으면(기존 설치) 절대 바꾸지 않는다. --update 에서는 묻지 않는다.
+setup_autorun() {
+  local bun="$1" cli="$2"
+  local cfg="${CLIPMENT_DAEMON_CONFIG:-$HOME/.config/clipment/daemon.json}"
+  if [ "${UPDATE:-0}" = 1 ]; then return 0; fi
+  if [ -f "$cfg" ] && grep -q '"autoRun"' "$cfg" 2>/dev/null; then
+    say "자동 처리 설정은 그대로 둡니다(기존 설정 유지). 바꾸려면: clipment daemon config --auto-run off|claude|codex"
+    return 0
+  fi
+  say ""
+  say "자동 처리: 폰에서 요청이 오면 이 컴퓨터가 터미널 없이 Claude 를 잠깐 실행해 처리합니다."
+  say "  - 이 컴퓨터에서 AI 가 스스로 실행되고, 요청마다 Claude 구독 사용량을 씁니다."
+  say "  - 끄면 지금처럼 알림만 하고, 처리는 Claude 채널 세션이 합니다. 나중에: clipment daemon config --auto-run claude|off"
+  if ! command -v claude >/dev/null 2>&1; then
+    say "  claude 가 설치돼 있지 않아 자동 처리는 꺼 둡니다(off). 설치·로그인 후: clipment daemon config --auto-run claude"
+    return 0
+  fi
+  if ask "자동 처리를 켤까요? (기본 N)"; then
+    if "$bun" "$cli" daemon config --auto-run claude >/dev/null; then say "  자동 처리를 켰습니다(claude). 점검: clipment doctor"
+    else warn "자동 처리 설정 실패"; fi
+  else
+    say "  자동 처리는 끈 상태(off)로 둡니다."
+  fi
+}
+# --- setup_autorun END ---
+
 [ "$(uname -s)" = Darwin ] || die "macOS 전용입니다."
 
 # 로컬 체크아웃에서 실행했는지 (curl | bash 면 BASH_SOURCE 가 파일이 아님)
@@ -366,18 +394,8 @@ fi
 # ---------------------------------------------------------------- 데몬
 if ask "백그라운드 데몬(새 요청 알림·인덱스 자동 갱신)을 LaunchAgent 로 설치할까요? (sudo 불필요)"; then
   "$BUN_BIN" "$APP/src/cli.ts" daemon install --kill-orphans || warn "데몬 설치 실패"
-  if [ "$ASSUME_YES" = 1 ]; then
-    say "자동 처리는 꺼 둡니다(off). 켜려면: clipment daemon config --auto-run claude|codex"
-  elif ask "새 요청이 오면 자동으로 처리(claude/codex 를 백그라운드 실행)까지 켤까요? 기본은 알림만(off)입니다."; then
-    if command -v claude >/dev/null 2>&1 && ask "  claude 로 자동 처리할까요? (아니면 codex 선택)"; then
-      "$BUN_BIN" "$APP/src/cli.ts" daemon config --auto-run claude >/dev/null
-    elif command -v codex >/dev/null 2>&1 && ask "  codex 로 자동 처리할까요?"; then
-      "$BUN_BIN" "$APP/src/cli.ts" daemon config --auto-run codex >/dev/null
-    else
-      say "  자동 처리는 끈 상태(off)로 둡니다."
-    fi
-  fi
-  say "상태: clipment daemon status / 로그: clipment daemon logs"
+  setup_autorun "$BUN_BIN" "$APP/src/cli.ts"
+  say "상태: clipment daemon status / 로그: clipment daemon logs / 점검: clipment doctor"
 fi
 
 # ---------------------------------------------------------------- 자동 업데이트 (기본 켬)

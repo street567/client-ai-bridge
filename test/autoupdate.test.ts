@@ -8,7 +8,7 @@ import { formatHealth, readSessions, versionLabel, writeHeartbeat, startHeartbea
 import { Logger } from '../src/daemon/util.ts'
 import { localTime, updateClaudePlugin } from '../src/cliutil.ts'
 import { pruneSessionStates, readSessionState, writeSessionState } from '../src/relay/lib.ts'
-import { appWrite, iso, tempRoot, uid } from './helpers.ts'
+import { appWrite, iso, tempRoot, uid, fakeEnv } from './helpers.ts'
 import { BUN, REPO, tmp } from './relay-helpers.ts'
 
 const saved = { ...process.env }
@@ -81,7 +81,7 @@ describe('daemon status 표시 (폴링 null / 갱신 날짜 원인)', () => {
   })
   test('실제 데몬 상태 파일의 pollMs 는 숫자', async () => {
     const root = tempRoot(); mkdirSync(root, { recursive: true })
-    const d = new Daemon({ notifier: async () => {}, runner: async () => ({ code: 0, signal: null, timedOut: false, output: '' }), config: () => ({ ...DEFAULT_CONFIG } as any), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: REPO })
+    const d = new Daemon({ env: fakeEnv(), notifier: async () => {}, runner: async () => ({ code: 0, signal: null, timedOut: false, output: '' }), config: () => ({ ...DEFAULT_CONFIG } as any), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: REPO })
     await d.tick()
     const st = JSON.parse(readFileSync(join(home, 'state.json'), 'utf8'))
     expect(typeof st.pollMs).toBe('number'); expect(st.version).toBe(JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).version)
@@ -116,7 +116,7 @@ describe('하트비트 version / health 표시', () => {
 })
 
 describe('데몬: 한가함 판정 / 모르는 type', () => {
-  const mkD = () => new Daemon({ notifier: async () => {}, runner: async () => ({ code: 0, signal: null, timedOut: false, output: '' }), config: () => ({ ...DEFAULT_CONFIG }), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: REPO })
+  const mkD = () => new Daemon({ env: fakeEnv(), notifier: async () => {}, runner: async () => ({ code: 0, signal: null, timedOut: false, output: '' }), config: () => ({ ...DEFAULT_CONFIG }), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: REPO })
   test('대기·진행(received/working) 요청이 있으면 한가하지 않고, done/failed·너무 오래된 것은 무시', async () => {
     const root = tempRoot(); await initProject('demo')
     const d = mkD()

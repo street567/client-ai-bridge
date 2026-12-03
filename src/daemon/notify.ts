@@ -1,6 +1,7 @@
 import type { Runner } from './runner.ts'
 import { TtlCache } from './util.ts'
 import type { PendingRequest } from '../core/index.ts'
+import { currentPlatform, notifierKindFor, type Platform } from '../core/platform.ts'
 
 export type Notifier = (title: string, body: string) => Promise<void>
 
@@ -13,6 +14,32 @@ export function osascriptArgs(title: string, body: string): string[] {
 
 export function osascriptNotifier(run: Runner): Notifier {
   return async (title, body) => { await run('osascript', osascriptArgs(title, body), { timeoutMs: 10_000 }) }
+}
+
+const psq = (s: string) => `'${s.replace(/'/g, "''").replace(/[\r\n]+/g, ' ').slice(0, 200)}'`
+
+/** 윈도우: PowerShell 풍선 알림 (추가 모듈 없이 System.Windows.Forms). 시험용으로 인자 구성을 분리 */
+export function powershellNotifyArgs(title: string, body: string): string[] {
+  const script = [
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '$n = New-Object System.Windows.Forms.NotifyIcon',
+    '$n.Icon = [System.Drawing.SystemIcons]::Information',
+    `$n.BalloonTipTitle = ${psq(title)}`,
+    `$n.BalloonTipText = ${psq(body)}`,
+    '$n.Visible = $true',
+    '$n.ShowBalloonTip(5000)',
+    'Start-Sleep -Seconds 6',
+    '$n.Dispose()',
+  ].join('; ')
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]
+}
+
+/** 플랫폼에 맞는 알림 (맥 osascript — 예전과 같음, 윈도우 PowerShell, 리눅스 notify-send) */
+export function platformNotifier(run: Runner, p: Platform = currentPlatform()): Notifier {
+  const kind = notifierKindFor(p)
+  if (kind === 'osascript') return osascriptNotifier(run)
+  if (kind === 'powershell') return async (title, body) => { await run('powershell.exe', powershellNotifyArgs(title, body), { timeoutMs: 15_000 }) }
+  return async (title, body) => { await run('notify-send', [title.slice(0, 200), body.replace(/[\r\n]+/g, ' ').slice(0, 200)], { timeoutMs: 10_000 }) }
 }
 
 export function notificationBody(r: PendingRequest, comments: number): string {

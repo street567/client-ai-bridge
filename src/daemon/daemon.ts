@@ -3,12 +3,13 @@ import { dirname, join, resolve } from 'node:path'
 import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
-  listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo,
+  listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
 } from '../core/index.ts'
+import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
 import { configuredTtsEngine, loadDaemonConfig, type DaemonConfig } from './config.ts'
 import { acquireLock } from './lock.ts'
-import { osascriptNotifier, planNotifications, type Notifier } from './notify.ts'
+import { platformNotifier, planNotifications, type Notifier } from './notify.ts'
 import { ChildTracker, makeRunner, type Runner } from './runner.ts'
 import { buildHealthReport, newHealthNotifyState, planHealthNotifications } from './health.ts'
 import { clipmentHome, lockPath, logPath, Logger, statePath, TtlCache } from './util.ts'
@@ -44,7 +45,12 @@ export interface DaemonDeps {
   tts?: TtsEngine
   /** 자동 업데이트 점검 (runDaemon 이 만든다. 테스트는 주입하거나 생략) */
   updater?: Updater
+  /** 환경 점검(claude·ffmpeg·클라우드·공간)에 쓰는 바깥 세계. 테스트는 가짜를 주입 (기본: 실제) */
+  env?: EnvDeps
 }
+
+/** 상태 파일 간격(초): 설정이 빠진 채 주입돼도 300 */
+export const heartbeatSecOf = (cfg: Partial<DaemonConfig>) => (Number.isFinite(cfg.heartbeatSec) && cfg.heartbeatSec! > 0 ? Math.round(cfg.heartbeatSec!) : 300)
 
 export interface DaemonState {
   pid: number; started: string; updated: string; version: string; autoRun: AutoRun
@@ -87,15 +93,19 @@ export class Daemon {
   private currentJob: DaemonState['currentJob'] = null
   private jobWorker: Promise<void> | null = null
   private timers: ReturnType<typeof setInterval>[] = []
+  private lastStatusWrite = 0
+  readonly loginMemo = new LoginMemo()
   exitCode = EXIT_OK
 
   constructor(private deps: DaemonDeps = {}) {
     this.log = deps.logger ?? new Logger(logPath())
     this.run = deps.runner ?? makeRunner(this.tracker)
-    this.notifier = deps.notifier ?? osascriptNotifier(makeRunner(this.tracker))
+    this.notifier = deps.notifier ?? platformNotifier(makeRunner(this.tracker))
     this.cfg = deps.config ?? (() => loadDaemonConfig())
     this.interval = this.cfg().pollMs
   }
+
+  get env(): EnvDeps { return (this.deps.env ??= realEnvDeps()) }
 
   get appDir() { return this.deps.appDir ?? resolve(import.meta.dir, '../..') }
 
@@ -230,6 +240,12 @@ export class Daemon {
       try { await touchAgentInfo(w.path) } catch (e) { this.log.log('warn', '버전 파일 쓰기 실패', { ws: w.name, err: String(e) }) }
     }
 
+    // 컴퓨터 상태 (SPEC §20): 시작 때와 heartbeatSec 마다 각 워크스페이스에 다시 쓴다 (내용이 같아도 updated 갱신)
+    if (now - this.lastStatusWrite >= heartbeatSecOf(cfg) * 1000) {
+      this.lastStatusWrite = now
+      await this.writeStatuses(cfg, now).catch(e => this.log.log('warn', '상태 파일 쓰기 실패', { err: String(e) }))
+    }
+
     // 대본 AI 음성 (SPEC §14): script.json 이 바뀐 프로젝트만. 합성은 느리므로 백그라운드로 돌리고 tick 은 막지 않는다
     if (!this.scriptBusy) this.scriptBusy = this.scriptPass(now).catch(e => this.log.log('warn', '대본 음성 점검 실패', { err: String(e) })).finally(() => { this.scriptBusy = null })
 
@@ -237,6 +253,24 @@ export class Daemon {
     this.interval = nextInterval(this.interval, changed, cfg.pollMs, cfg.maxPollMs)
     this.writeState(cfg, wsState, pending, ok, changed, now)
     return changed
+  }
+
+  /** 모든 워크스페이스에 컴퓨터 상태 파일을 쓴다. 쓴 파일의 문제 목록을 돌려준다 (시험·doctor 용) */
+  async writeStatuses(cfg: DaemonConfig = this.cfg(), now = Date.now()): Promise<{ workspace: string; problems: Problem[] }[]> {
+    const global = await checkGlobal(cfg.autoRun, this.env, this.loginMemo, now)
+    const out: { workspace: string; problems: Problem[] }[] = []
+    for (const w of workspaces()) {
+      const local = checkWorkspace(w.path, this.env)
+      if (local.some(p => p.code === 'cloud_offline')) continue // 접근할 수 없는 곳에는 쓸 수도 없다
+      const problems = [...global, ...local]
+      try {
+        const st = await writeComputerStatus(w.path, { autoRun: cfg.autoRun, heartbeatSec: heartbeatSecOf(cfg), problems, now: new Date(now) })
+        if (st) out.push({ workspace: w.name, problems })
+      } catch (e) { this.log.log('warn', '상태 파일 쓰기 실패', { ws: w.name, err: String(e) }) }
+    }
+    const codes = [...new Set(out.flatMap(o => o.problems.map(p => p.code)))]
+    this.log.log('info', '컴퓨터 상태 갱신', { workspaces: out.length, problems: codes })
+    return out
   }
 
   private enqueue(pending: PendingRequest[], cfg: DaemonConfig, now: number) {
@@ -270,8 +304,11 @@ export class Daemon {
           run: this.run, appDir: this.appDir, bun: this.deps.bun ?? process.execPath,
           workDir: this.workDir(), timeoutMs: cfg.jobTimeoutMin * 60_000,
           log: (msg, d) => this.log.log('info', msg, d),
+          preflight: () => preflight(cfg.autoRun as Exclude<typeof cfg.autoRun, 'off'>, resolveProject(r.ref).workspace.path, this.env),
+          loginMemo: this.loginMemo,
         })
         this.log.log('info', '자동 처리 결과', { id: r.id, outcome: out })
+        if (out === 'blocked' || out === 'failed') this.lastStatusWrite = 0 // 문제가 생겼으면 다음 tick 에 상태를 바로 갱신
       } catch (e) { this.log.log('error', '자동 처리 오류', { id: r.id, err: String(e) }) }
       this.currentJob = null
       this.wake()
