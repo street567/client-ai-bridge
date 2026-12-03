@@ -1,5 +1,5 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -23,6 +23,10 @@
     "activity": "schemas/activity.schema.json",
     "agentInfo": "schemas/agent.schema.json",
     "timeline": "schemas/timeline.schema.json",
-    "status": "schemas/status.schema.json"
+    "status": "schemas/status.schema.json",
+    "editSnapshot": "schemas/edit-snapshot.schema.json",
+    "editOp": "schemas/edit-op.schema.json",
+    "editResource": "schemas/edit-resource.schema.json",
+    "renderer": "schemas/renderer.schema.json"
   }
 }

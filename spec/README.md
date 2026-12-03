@@ -10,6 +10,7 @@
 | `schemas/*.schema.json` | JSON Schema 2020-12 (알려진 필드만 표시, 추가 필드 허용 = 앞방향 호환) |
 | `fixtures/*.json` | 파일 종류별 유효 예시 1개 |
 | `validate.sh` | fixtures 를 스키마로 검증 (`bunx ajv-cli`) |
+| `conformance/*.json` | 구현이 같은 결과를 내야 하는 시험 벡터 (1.17: `edit-apply.json` — §21.4 타임라인 계산) |
 
 ## 버전 올리는 법
 1. 규칙(SPEC §10): MAJOR 깨짐 / MINOR 추가 / PATCH 문구.

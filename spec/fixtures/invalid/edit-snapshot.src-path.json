@@ -1,0 +1,3 @@
+{ "schema": 1, "id": "5d0c2b7e-3a41-4f6e-9b2d-8c1e0f4a7b31", "rev": 0, "created": "2026-12-03T06:00:00.000Z", "author": "user",
+  "timeline": { "canvas": { "width": 1080, "height": 1920, "fps": 30 },
+    "tracks": [ { "id": "main", "items": [ { "id": "a", "kind": "video", "src": "resources/a.mp4", "start": 0, "end": 1 } ] } ] } }

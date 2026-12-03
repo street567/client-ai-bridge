@@ -1,0 +1,2 @@
+{ "schema": 1, "id": "e5a3c1d4-9f86-4b20-83da-4a0b6e8f0c23", "created": "2026-12-03T06:05:00.000Z", "author": "user",
+  "ops": [ { "op": "update_item", "item": "clip-1", "set": { "id": "clip-9" } } ] }

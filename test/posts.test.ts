@@ -27,7 +27,7 @@ afterEach(() => { for (const k of Object.keys(process.env)) if (!(k in saved)) d
 
 describe('계약 1.15', () => {
   test('SUPPORTED 1.15, write_post 는 화이트리스트', () => {
-    expect(SUPPORTED).toEqual({ major: 1, minor: 16 })
+    expect(SUPPORTED).toEqual({ major: 1, minor: 17 })
     expect(REQUEST_TYPES).toContain('write_post')
   })
 })

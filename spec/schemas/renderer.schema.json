@@ -1,0 +1,17 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": ".clipment/renderers/<machine>.json", "type": "object",
+  "description": "이 컴퓨터의 타임라인 렌더러 능력 (SPEC §21, 1.17). 맥만 씀(고쳐 쓰는 파일, 기기마다 하나).",
+  "required": ["schema", "machine", "renderer", "updated", "kinds", "fields", "effects"],
+  "properties": {
+    "schema": {"type":"integer"},
+    "machine": {"type":"string","minLength":1,"maxLength":128},
+    "renderer": {"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$","description":"ffmpeg|avfoundation|…"},
+    "agentVersion": {"type":"string","pattern":"^\\d+\\.\\d+\\.\\d+$"},
+    "contract": {"type":"string","pattern":"^\\d+\\.\\d+$"},
+    "updated": {"type":"string","minLength":10},
+    "kinds": {"type":"array","maxItems":64,"items":{"type":"string","maxLength":32}},
+    "fields": {"type":"array","maxItems":256,"items":{"type":"string","maxLength":64},"description":"지원하는 항목·트랙·타임라인 필드 경로 (예: transform.crop, style.stroke)"},
+    "effects": {"type":"array","maxItems":128,"items":{"type":"string","maxLength":64}},
+    "text": {"type":"string","maxLength":16,"description":"글자 렌더 방식: png|drawtext|none"},
+    "maxDuration": {"type":"number","minimum":0},
+    "notes": {"type":"array","maxItems":32,"items":{"type":"string","maxLength":300}}
+  }, "additionalProperties": true }

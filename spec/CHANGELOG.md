@@ -3,6 +3,13 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.17.0 — 편집 타임라인 (스냅샷 + 불변 편집 로그 · 리소스 ID · 렌더러 능력 · 맥에서 렌더)
+- §21 `<프로젝트>/edit/`: 타임라인 = 편집의 단일 원본. `snapshots/<id>.json`(불변 스냅샷: rev·parent·folded·timeline) + `ops/<id>.json`(불변 편집 묶음: ops[] — add/update/remove/move_track, add/update/remove/move/split_item, set_timeline; update 는 점 경로 필드 패치) + `resources/<rid>.json`(불변 리소스 정보: 프로젝트 기준 상대 경로·종류·길이·크기·해시, 공개 메타 = 경로·이름 뺀 것). 고쳐 쓰는 편집 파일은 두지 않는다(iCloud 충돌 안전).
+- 타임라인 형식: canvas · tracks(아래→위) · items(id·kind·src·start/end·sourceIn/sourceOut·speed·volume·fadeIn/fadeOut·fit·transform{x,y,scale,rotation,opacity,crop}·text/style·keyframes·effects[{type,params}] 열린 배열). 모르는 필드·op·effect 는 보존하고, 렌더러는 지원 못 하는 것을 `unsupported` 로 보고(조용히 버리지 않음).
+- 결정적 계산(§21.4): 사슬이 완전한 스냅샷 중 (rev, created, id) 최대 + 접히지 않은 편집을 (created, id) 순으로 적용, 연산 단위 건너뛰기(`skipped`), 같은 필드 동시 수정은 나중 것이 이기고 모르고 덮어쓴 것은 `overwrites` 로 보고. 접기(§21.5)는 누구나, 10분 지난 접두사만, 1.17 은 파일을 지우지 않음. 시험 벡터 `conformance/edit-apply.json`.
+- §21.7 렌더러 능력 `<워크스페이스>/.clipment/renderers/<machine>.json`(맥만), 요청 type `render_timeline`(`head`·`rev`·`quality`·`upload`) — whitelist 확장. 타임라인으로 만든 버전의 §19 `timeline.json` 에 `edit`(그 타임라인 전체)·`render`(renderer·unsupported) 추가(기존 `items` 유지).
+- 스키마 `edit-snapshot`·`edit-op`·`edit-resource`·`renderer`, `request`·`timeline` 확장, 잘못된 예시 `fixtures/invalid/edit-*`·`renderer.*`.
+
 ## 1.16.0 — 컴퓨터 상태 · 실패 이유 · 클라우드 저장소 필수
 - §20 `<워크스페이스>/.clipment/status/<machine>.json`(맥만 씀, 고쳐 쓰는 파일): `heartbeatSec`·`autoRun`·`agentVersion`·`problems[]{code,message,fix?}`. 데몬이 시작 때·주기(기본 300초)마다 다시 씀. 앱 판정: 연결됨(heartbeatSec×3 이내) / 꺼져 있음 / 아직 연결 안 됨, 로그인 필요·설정 필요. 스키마 `status`.
 - §2 progress 선택 필드 `code`(failed 이유: §20 문제 code 또는 `timeout`·`job_error`).

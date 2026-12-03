@@ -1,0 +1,4 @@
+{ "schema": 1, "id": "r-drive01", "kind": "video", "path": "resources/DJI_20261201_0006_D.MP4", "name": "DJI_20261201_0006_D.MP4",
+  "bytes": 1234567890, "hash": "sha256:9f2c1a7b3d4e5f60718293a4b5c6d7e8f9012a3b4c5d6e7f8091a2b3c4d5e6f7",
+  "duration": 801.34, "width": 2160, "height": 3840, "fps": 59.94, "hasVideo": true, "hasAudio": true,
+  "created": "2026-12-03T05:50:00.000Z", "author": "user", "via": "app" }

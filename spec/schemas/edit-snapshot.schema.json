@@ -1,0 +1,79 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "edit/snapshots/<id>.json", "type": "object",
+  "description": "편집 타임라인 스냅샷 (SPEC §21, 1.17). 불변. 누구나 씀(폰·맥·서버). 현재 타임라인 = 고른 스냅샷 + 접히지 않은 편집(edit/ops) 적용.",
+  "required": ["schema", "id", "rev", "created", "author", "timeline"],
+  "properties": {
+    "schema": {"type":"integer"},
+    "id": {"$ref":"#/$defs/uuid"},
+    "rev": {"type":"integer","minimum":0,"maximum":1000000},
+    "parent": {"anyOf":[{"$ref":"#/$defs/uuid"},{"type":"null"}]},
+    "folded": {"type":"array","maxItems":10000,"items":{"$ref":"#/$defs/uuid"},"description":"이 스냅샷이 새로 접어 넣은 편집 id (부모 사슬의 folded 와 합쳐 '반영된 편집')"},
+    "created": {"type":"string","minLength":10},
+    "author": {"type":"string","minLength":1,"maxLength":64},
+    "authorName": {"type":"string","maxLength":64},
+    "via": {"type":"string","maxLength":16,"description":"app|mac|server (모르는 값 허용)"},
+    "device": {"type":"string","maxLength":128},
+    "timeline": {"$ref":"#/$defs/timeline"}
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "uuid": {"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"},
+    "timeline": { "type": "object", "required": ["canvas", "tracks"],
+      "properties": {
+        "canvas": { "type": "object", "required": ["width","height","fps"],
+          "properties": {
+            "width": {"type":"integer","minimum":16,"maximum":8192}, "height": {"type":"integer","minimum":16,"maximum":8192},
+            "fps": {"type":"number","exclusiveMinimum":0,"maximum":240}, "background": {"$ref":"#/$defs/color"} },
+          "additionalProperties": true },
+        "duration": {"type":"number","exclusiveMinimum":0,"description":"없으면 항목 end 의 최댓값"},
+        "tracks": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/track"}},
+        "meta": {"type":"object","description":"렌더에 영향 없는 자유 메모"}
+      }, "additionalProperties": true },
+    "track": { "type": "object", "required": ["id", "items"],
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "kind": {"type":"string","maxLength":32,"description":"video|audio|text|overlay|… (표시용 힌트, 모르는 값 허용)"},
+        "name": {"type":"string","maxLength":100},
+        "muted": {"type":"boolean"}, "hidden": {"type":"boolean"}, "locked": {"type":"boolean"},
+        "volume": {"type":"number","minimum":0,"maximum":16},
+        "items": {"type":"array","maxItems":2000,"items":{"$ref":"#/$defs/item"}},
+        "meta": {"type":"object"}
+      }, "additionalProperties": true },
+    "item": { "type": "object", "required": ["id", "kind", "start", "end"],
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "kind": {"type":"string","pattern":"^[a-z][a-z0-9_]{0,31}$","description":"video|audio|image|text|color|overlay|narration|music|sfx (모르는 값은 렌더러가 '지원 안 함'으로 보고)"},
+        "src": {"$ref":"#/$defs/id","description":"리소스 id (edit/resources/<id>.json)"},
+        "name": {"type":"string","maxLength":200},
+        "start": {"type":"number","minimum":0}, "end": {"type":"number","minimum":0},
+        "sourceIn": {"type":"number","minimum":0}, "sourceOut": {"type":"number","minimum":0},
+        "speed": {"type":"number","exclusiveMinimum":0,"maximum":100},
+        "volume": {"type":"number","minimum":0,"maximum":16},
+        "fadeIn": {"type":"number","minimum":0}, "fadeOut": {"type":"number","minimum":0},
+        "fit": {"type":"string","maxLength":16,"description":"contain|cover|fill|none (모르는 값 = contain)"},
+        "transform": { "type": "object",
+          "properties": {
+            "x": {"type":"number"}, "y": {"type":"number"}, "scale": {"type":"number","exclusiveMinimum":0,"maximum":100},
+            "rotation": {"type":"number"}, "opacity": {"type":"number","minimum":0,"maximum":1},
+            "crop": {"type":"object","required":["x","y","w","h"],"properties":{
+              "x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},
+              "w":{"type":"number","exclusiveMinimum":0,"maximum":1},"h":{"type":"number","exclusiveMinimum":0,"maximum":1}},"additionalProperties":true}
+          }, "additionalProperties": true },
+        "text": {"type":"string","maxLength":5000},
+        "style": { "type": "object",
+          "properties": {
+            "preset": {"type":"string","maxLength":40}, "font": {"type":"string","maxLength":100},
+            "size": {"type":"number","exclusiveMinimum":0,"maximum":1}, "weight": {"type":"string","maxLength":16},
+            "color": {"$ref":"#/$defs/color"}, "background": {"$ref":"#/$defs/color"},
+            "stroke": {"type":"object","properties":{"color":{"$ref":"#/$defs/color"},"width":{"type":"number","minimum":0,"maximum":1}},"additionalProperties":true},
+            "align": {"type":"string","maxLength":16}, "maxWidth": {"type":"number","exclusiveMinimum":0,"maximum":1}
+          }, "additionalProperties": true },
+        "keyframes": {"type":"object","description":"선택: { 필드 경로: [ {t(항목 안 초), v, ease?} ] }"},
+        "effects": {"type":"array","maxItems":32,"items":{"type":"object","required":["type"],"properties":{
+          "type":{"type":"string","pattern":"^[a-z][a-z0-9_.-]{0,63}$"},"params":{"type":"object"},"enabled":{"type":"boolean"}},"additionalProperties":true}},
+        "muted": {"type":"boolean"}, "hidden": {"type":"boolean"}, "locked": {"type":"boolean"},
+        "role": {"type":"string","maxLength":40}, "note": {"type":"string","maxLength":500},
+        "meta": {"type":"object","description":"렌더에 영향 없는 자유 메모"}
+      }, "additionalProperties": true }
+  } }

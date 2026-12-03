@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "id": "e5a3c1d4-9f86-4b20-83da-4a0b6e8f0c23",
+ "created": "2026-12-03T06:05:00.000Z",
+ "author": "user",
+ "authorName": "개미",
+ "via": "app",
+ "device": "개미의 iPhone",
+ "baseRev": 1,
+ "prev": "d4f2b0c3-8e75-4a1f-b2c9-3fae5d7a9b12",
+ "note": "인트로 다듬기",
+ "ops": [
+  { "op": "split_item", "item": "clip-2", "at": 20.0, "newId": "clip-3" },
+  { "op": "remove_item", "item": "clip-3" },
+  { "op": "update_item", "item": "title-1", "set": { "text": "Wet track, first laps", "style.color": "#FFE000" } },
+  { "op": "update_item", "item": "clip-1", "unset": ["fadeIn"] },
+  { "op": "move_item", "item": "logo", "start": 1.0 },
+  { "op": "add_track", "track": { "id": "sfx", "kind": "audio", "items": [] } },
+  { "op": "add_item", "track": "sfx", "item": { "id": "bell", "kind": "sfx", "src": "r-bell", "start": 3.0, "end": 5.0, "volume": 0.6 } },
+  { "op": "set_timeline", "set": { "duration": 20.0 } }
+ ]
+}

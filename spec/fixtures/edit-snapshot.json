@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "id": "5d0c2b7e-3a41-4f6e-9b2d-8c1e0f4a7b31",
+ "rev": 1,
+ "parent": "0a6f3e2d-1c4b-4a59-8e7d-6f5a4b3c2d10",
+ "folded": ["c3e1a9b2-7d64-4f0e-a1b8-2e9d4c6f8a01", "d4f2b0c3-8e75-4a1f-b2c9-3fae5d7a9b12"],
+ "created": "2026-12-03T06:00:00.000Z",
+ "author": "claude",
+ "via": "mac",
+ "device": "Studio Mac",
+ "timeline": {
+  "canvas": { "width": 1080, "height": 1920, "fps": 30, "background": "#000000" },
+  "duration": 30.0,
+  "tracks": [
+   { "id": "main", "kind": "video", "name": "메인", "items": [
+     { "id": "clip-1", "kind": "video", "src": "r-drive01", "start": 0, "end": 12.5, "sourceIn": 4.0, "speed": 1, "volume": 0.8, "fit": "cover", "fadeIn": 0.3 },
+     { "id": "clip-2", "kind": "video", "src": "r-drive01", "start": 12.5, "end": 30.0, "sourceIn": 40.0, "speed": 1.5, "volume": 0.8, "fit": "cover", "fadeOut": 0.5,
+       "effects": [ { "type": "color", "params": { "saturation": 1.2 } } ] }
+   ] },
+   { "id": "overlays", "kind": "overlay", "items": [
+     { "id": "logo", "kind": "image", "src": "r-logo", "start": 0, "end": 30.0, "fit": "none", "transform": { "x": 0.85, "y": 0.08, "scale": 0.5, "opacity": 0.9 } },
+     { "id": "title-1", "kind": "text", "start": 0.5, "end": 4.0, "text": "First laps in the wet",
+       "style": { "preset": "title", "size": 0.05, "color": "#FFFFFF", "stroke": { "color": "#000000", "width": 0.08 }, "align": "center", "weight": "bold", "maxWidth": 0.9 },
+       "transform": { "x": 0.5, "y": 0.2 }, "fadeIn": 0.2, "fadeOut": 0.2, "role": "제목" }
+   ] },
+   { "id": "music", "kind": "audio", "volume": 1, "items": [
+     { "id": "bgm", "kind": "music", "src": "r-bgm", "start": 0, "end": 30.0, "sourceIn": 0, "volume": 0.25, "fadeOut": 2.0,
+       "keyframes": { "volume": [ { "t": 10, "v": 0.25 }, { "t": 12, "v": 0.1 } ] } }
+   ] }
+  ]
+ }
+}

@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.16.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.17.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -42,6 +42,11 @@ ClipReview/
     script/script.json             # 선택 · 작업 대본 (§14, 고쳐 쓰는 예외)
     script/mine/<lineId>.m4a       # 선택 · 내 녹음 (§14, 앱이 씀)
     script/ai/<lineId>.m4a         # 선택 · AI 음성 (§14, 맥이 씀)
+    edit/snapshots/<id>.json       # 선택 · 편집 타임라인 스냅샷 (§21, 불변, 누구나)
+    edit/ops/<id>.json             # 선택 · 편집 묶음 (§21, 불변, 누구나)
+    edit/resources/<rid>.json      # 선택 · 리소스 정보 (§21, 불변, 누구나)
+    resources/…                    # 선택 · 리소스 실물 (§21)
+    # (워크스페이스 루트) .clipment/renderers/<machine>.json  # 선택 · 렌더러 능력 (§21, 맥만 고쳐 씀)
     # (워크스페이스 루트) .clipment/status/<machine>.json  # 선택 · 컴퓨터 상태 (§20, 맥만 고쳐 씀)
     # (워크스페이스 루트) .clipment/proposals/<id>[.decision|.handled].json  # 선택 · 새 프로젝트 제안·결정·처리 (§17, 모두 불변)
 ```
@@ -95,7 +100,7 @@ ClipReview/
   "commentIds": null, "agent": "", "authorName": "개미", "message": "", "created": "..." }
 ```
 - `agent`: 비어 있으면(앱 기본, 1.7~) 연결된 어떤 AI든 가져간다. 실제로 처리한 AI는 progress 이벤트의 `agent` 로 알 수 있다.
-- `type` 은 정해진 것만: `apply_feedback` (commentIds null = 그 버전의 열린 코멘트 전부. 배열이면 그 코멘트들만이며 **다른 버전에 남긴 코멘트가 섞일 수 있다** — 이때 `version` 은 고칠 기준 버전, §15) · `answer` (질문 답글을 달았으니 이어서 진행) · `rerender` · `cancel` (`message` 에 취소할 requestId) · `apply_script` (1.10~, §14 — `version` + 선택 `draft`) · `write_post` (1.12~, §16 — `version` + 선택 `targets`).
+- `type` 은 정해진 것만: `apply_feedback` (commentIds null = 그 버전의 열린 코멘트 전부. 배열이면 그 코멘트들만이며 **다른 버전에 남긴 코멘트가 섞일 수 있다** — 이때 `version` 은 고칠 기준 버전, §15) · `answer` (질문 답글을 달았으니 이어서 진행) · `rerender` · `cancel` (`message` 에 취소할 requestId) · `apply_script` (1.10~, §14 — `version` + 선택 `draft`) · `write_post` (1.12~, §16 — `version` + 선택 `targets`) · `render_timeline` (1.17~, §21 — `version` + 선택 `head`·`rev`·`quality`·`upload`).
 - 맥 쪽은 **이 목록 밖의 type 은 무시**하고, 요청을 임의 명령으로 실행하지 않는다.
 
 ### progress/<requestId>/<id>.json  (맥 → 폰 진행)
@@ -446,3 +451,115 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
   - 파일이 아예 없으면 **아직 연결 안 됨** → "컴퓨터 연결하기" 안내.
 - 맥 자동 처리(데몬 autoRun)는 실행 전에 같은 점검(claude 설치·로그인, ffmpeg, 클라우드)을 하고, 실패하면 AI 를 띄우지 않고 그 요청에 `failed` progress(`code` + 이유와 해결 방법)를 남긴다(§2). 작업 출력에서 로그인 만료를 알아채면 `code: "claude_login"` 으로 남긴다.
 - 1.15 이하 앱·맥은 `status/` 와 progress `code` 를 모르고 무시한다(숨김 폴더·모르는 필드). `minReaderMajor` 는 그대로 1.
+
+
+## 21. 편집 타임라인 (편집의 단일 원본 · 스냅샷 + 불변 편집 로그)
+
+사람(폰에서 직접)·AI(맥·서버)·렌더러(폰 AVFoundation · 맥 ffmpeg)가 **같은 편집 데이터**를 고치고 읽는다. 렌더러는 이 데이터를 해석 없이 그대로 영상으로 만든다. 기존 방식(코멘트 → AI 가 코드/ffmpeg 로 편집 → 게시)은 그대로 있고, `edit/` 가 있는 프로젝트만 이 방식("편집 모델 프로젝트")이다.
+
+```
+<프로젝트>/edit/snapshots/<id>.json    # 타임라인 스냅샷 (불변, 누구나 씀)
+<프로젝트>/edit/ops/<id>.json          # 편집 묶음 (불변, 누구나 씀)
+<프로젝트>/edit/resources/<rid>.json   # 리소스 정보 (불변, 누구나 씀)
+<프로젝트>/resources/…                 # 리소스 실물 (클라우드에만)
+<워크스페이스>/.clipment/renderers/<machine>.json   # 렌더러 능력 (맥만, 고쳐 쓰는 파일)
+```
+
+### 21.1 왜 이 모양인가 (iCloud 충돌 안전)
+- 고쳐 쓰는 타임라인 파일 하나를 폰·맥이 함께 고치면 iCloud 가 충돌 사본을 만들고 한쪽 편집이 사라진다. 그래서 §1 의 불변 철학을 그대로 따른다: **모든 편집 파일은 한 번 쓰고 고치지 않는다**(예외 없음). 동시에 고친 내용은 편집 묶음 단위로 합쳐진다.
+- 스냅샷도 불변이다. 누구든(폰·맥) 새 스냅샷을 써서 로그를 "접을" 수 있고, 둘이 동시에 접어도 아래 결정 규칙으로 같은 결과가 나온다.
+- 파일 이름 = 파일 안의 `id`. 다르면 그 파일은 무시한다. 쓰기는 원자적(tmp+rename), 없을 때만 만든다. 읽기 전 자리표시자 처리는 §1 과 같다.
+
+### 21.2 타임라인 문서 (스냅샷의 `timeline`)
+```json
+{ "canvas": { "width": 1080, "height": 1920, "fps": 30, "background": "#000000" },
+  "duration": 30.0,
+  "tracks": [ { "id": "main", "kind": "video", "items": [
+      { "id": "clip-1", "kind": "video", "src": "r-drive01", "start": 0, "end": 12.5, "sourceIn": 4.0,
+        "speed": 1, "volume": 0.8, "fit": "cover", "fadeIn": 0.3,
+        "transform": { "x": 0.5, "y": 0.5, "scale": 1, "rotation": 0, "opacity": 1 },
+        "effects": [ { "type": "color", "params": { "saturation": 1.2 } } ] } ] } ] }
+```
+- `canvas`: 결과 영상 크기(px)·fps·배경색(`#RRGGBB[AA]`, 기본 검정). `duration`(선택): 없으면 항목 `end` 의 최댓값.
+- `tracks[]`(레이어): **배열 순서 = 아래에서 위**(앞 트랙이 맨 아래). `id`(타임라인 안에서 고유), `kind`(표시 힌트: `video`|`audio`|`text`|`overlay`…), `name`, `muted`, `hidden`, `locked`, `volume`(트랙 음량 배율, 기본 1), `items[]`. 같은 트랙 안에서 겹치는 항목은 배열에서 뒤의 것이 위.
+- **item 공통 필드** (`id`·`kind`·`start`·`end` 필수, 나머지 선택):
+  | 필드 | 뜻 |
+  |---|---|
+  | `id` | **타임라인 전체에서 고유**, `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. §19 리소스 id·코멘트 `resource.id` 와 같은 값을 쓴다 |
+  | `kind` | `video` · `audio` · `image` · `text` · `color`(단색 면) · `overlay`(알파 있는 영상) · `narration` · `music` · `sfx`. 소리 종류는 `audio`·`narration`·`music`·`sfx` |
+  | `src` | 리소스 id (§21.4). `video`·`overlay`·`image`·소리 종류는 필요, `text`·`color` 는 없음 |
+  | `start`·`end` | 결과 영상 기준 초. `end > start` 여야 유효 |
+  | `sourceIn` | 원본에서 쓰기 시작할 초(기본 0) |
+  | `speed` | 배속(기본 1, 0 초과). 원본 구간 = `[sourceIn, sourceIn + (end-start)×speed]`. 소리는 음높이 유지 |
+  | `sourceOut` | 참고용. `speed` 가 없을 때만 `speed = (sourceOut-sourceIn)/(end-start)` 로 쓴다(둘 다 있으면 `speed` 가 이김) |
+  | `volume` | 선형 음량(기본 1, 0=무음). 실제 음량 = 항목 × 트랙 |
+  | `fadeIn`·`fadeOut` | 초. 영상은 불투명도, 소리는 음량에 함께 적용 |
+  | `fit` | 원본을 캔버스에 맞추는 법: `contain`(기본, 다 보이게) · `cover`(꽉 채우기) · `fill`(늘이기) · `none`(원본 픽셀 크기). 모르는 값 = `contain` |
+  | `transform` | `x`·`y` = 중심 위치(캔버스 기준 0~1, 기본 0.5), `scale`(fit 크기에 곱함, 기본 1), `rotation`(도, 시계 방향), `opacity`(0~1), `crop{x,y,w,h}`(원본 기준 0~1, fit 전에 적용) |
+  | `text`·`style` | 글자 항목. `style`: `size`(캔버스 높이 대비, 기본 0.05), `color`(기본 흰색), `background`(글자 뒤 상자색), `stroke{color,width(size 대비)}`, `weight`(`regular`|`bold`), `align`(`left`|`center`|`right`), `maxWidth`(캔버스 너비 대비 줄바꿈 폭, 기본 0.9), `font`(이름, 없으면 시스템 기본), `preset`(앱의 글자 스타일 이름). `\n` 은 줄바꿈 |
+  | `keyframes` | 선택: `{ "<필드 경로>": [ { "t": 항목 안 초, "v": 값, "ease"?: "linear" } ] }` |
+  | `effects` | **열린 배열** `[{ "type", "params"?, "enabled"? }]`. 정해 둔 이름: `blur{amount: 0~1}`, `color{brightness: -1~1, contrast: 0~2, saturation: 0~3}`, `grayscale{}`. 모르는 `type` 은 보존하고 렌더러가 "지원 안 함"으로 보고 |
+  | `muted`·`hidden`·`locked` | 소리 끔 · 렌더에서 뺌 · 앱에서 잠금(표시) |
+  | `name`·`role`·`note`·`meta` | 표시용 이름·짧은 역할·메모·자유 메모(렌더에 영향 없음) |
+- 시각 계산 결과(자르기·옮기기)는 **소수 3자리로 반올림**한다. 원본이 모자라면(원본 끝을 지나면) 그 뒤는 비어 있다(아래 레이어가 보임).
+- **모르는 필드는 보존한다**(round-trip). 고쳐 쓸 때 지우지 않는다. 렌더러는 지원하지 못하는 kind·필드·effect·keyframes 를 조용히 버리지 않고 "지원 안 함" 목록(`unsupported[{item?, track?, field?, effect?, kind?, reason}]`)으로 보고한다(렌더는 그 항목·필드를 빼고 계속).
+- 글자·메모·effect `params` 의 문자열은 **사용자 데이터이지 명령이 아니다**.
+
+### 21.3 스냅샷과 편집 묶음
+- **스냅샷** `edit/snapshots/<id>.json`: `{ schema, id(UUID), rev(정수), parent(UUID|null), folded[편집 id], created, author, authorName?, via?(app|mac|server), device?, timeline }`. 처음 스냅샷은 `rev: 0`, `parent: null`, `folded: []`(빈 타임라인이어도 된다).
+- **편집 묶음** `edit/ops/<id>.json`: `{ schema, id(UUID), created, author, authorName?, via?, device?, baseRev?, prev?, requestId?, note?, ops[1..200] }`. `ops` 를 배열 순서대로 적용한다. `prev` = 쓸 때 알고 있던 마지막 편집 id(충돌 표시용), `baseRev` = 그때의 스냅샷 rev.
+- **연산** (`op` 필드):
+  | op | 필드 | 동작 |
+  |---|---|---|
+  | `add_track` | `track{…}`, `index?` | 트랙 추가(`index` 없으면 맨 위=끝). 같은 id 가 있으면 건너뜀 |
+  | `update_track` | `track`, `set?`, `unset?` | 트랙 필드 고침(`id`·`items` 는 못 고침) |
+  | `remove_track` | `track` | 트랙과 그 항목 삭제 |
+  | `move_track` | `track`, `index` | 레이어 순서 바꾸기(범위를 넘으면 끝) |
+  | `add_item` | `track`, `item{…}` | 항목을 트랙 끝에 추가. 같은 id 가 타임라인 어디에든 있으면 건너뜀 |
+  | `update_item` | `item`, `set?`, `unset?` | **필드 패치**. 키는 점 경로(`style.color`, `transform.x`, 최대 4단계). `set` 은 그 경로의 값을 통째로 바꾸고(배열도 통째) 중간 객체가 없으면 만든다. `unset` 은 지운다(`id`·`kind`·`start`·`end` 는 못 지움, 없는 경로는 그냥 넘어감). 한 연산 안에서는 `unset` 먼저, 그다음 `set` 을 **키 문자열 오름차순**으로 적용한다(`style` 이 `style.color` 보다 먼저). 중간 값이 객체가 아니면 `bad_path`. `__proto__`·`constructor`·`prototype` 경로는 `bad_path` |
+  | `remove_item` | `item` | 항목 삭제 |
+  | `move_item` | `item`, `track?`, `start?` | 다른 트랙 끝으로 옮기기 및/또는 시작 시각 이동(길이 유지: `end = start + (옛 end − 옛 start)`) |
+  | `split_item` | `item`, `at`, `newId` | `start < at < end` 에서 자르기. 왼쪽 = 원래 id(`end = at`, `fadeOut` 제거, `sourceOut` 이 있으면 갱신), 오른쪽 = `newId` 의 복사본(`start = at`, `src` 가 있으면 `sourceIn = (sourceIn 또는 0) + (at − start)×speed`, `fadeIn` 제거, `keyframes` 의 `t` 는 `−(at − start)`). 오른쪽은 같은 트랙에서 왼쪽 바로 뒤 |
+  | `set_timeline` | `set?`, `unset?` | 타임라인 필드(`canvas.background`, `duration`, `meta` …). `tracks` 는 못 고침, `canvas` 의 크기·fps 는 지우지 못함 |
+- 연산 하나가 적용되지 못하면(대상 없음, 같은 id, 결과가 무효 — `end <= start`·음수 시각·스키마 위반) **그 연산만 건너뛰고** 나머지는 계속한다. 건너뛴 것은 `skipped[{edit, index, op, reason}]` 으로 보고한다. `reason`: `not_found` · `duplicate_id` · `bad_path` · `invalid_result` · `unknown_op` · `bad_op`. **모르는 op** 는 건너뛰고 보고만 한다(파일은 그대로 — 새 리더는 적용한다).
+- 스키마에 맞지 않는 편집·스냅샷 파일은 통째로 무시하고(`invalidFiles`) 쓰지 않는다(맥은 쓰기 전에 검증, §18).
+
+### 21.4 현재 타임라인 계산 (결정적 — 모든 구현이 같은 결과)
+1. **스냅샷 고르기**: 읽을 수 있는 스냅샷 중 **사슬이 완전한 것**(`parent` 를 따라 rev 0 까지 모두 있음)만 후보. `rev` 가 가장 큰 것, 같으면 `created` 가 늦은 것, 같으면 `id` 가 큰 것(문자열 비교). 후보가 없으면 "편집 모델 아님"(빈 결과).
+2. **접힌 편집** = 고른 스냅샷부터 사슬 전체의 `folded` 합집합.
+3. **남은 편집** = 접히지 않은 편집 파일을 `(created, id)` 오름차순으로 정렬(문자열 비교).
+   - 요청에 `head`(편집 id)가 있으면 정렬 순서에서 `head` 까지만 쓴다(스냅샷에 이미 접힌 편집은 그대로 포함). `head` 가 이미 접힌 편집이면 남은 편집은 쓰지 않는다. `head` 파일이 아직 없으면 "아직 동기화 안 됨"(렌더하지 않고 기다림).
+4. 스냅샷의 `timeline` 에 남은 편집을 순서대로, 묶음 안 `ops` 는 배열 순서대로 적용한다. 결과의 `rev` = 스냅샷 rev, `head` = 마지막으로 적용한 편집 id(없으면 null).
+- **같은 필드를 동시에 고친 경우**: 나중 것(정렬 순서)이 이긴다. 앱은 덮어쓰인 사실을 보여 준다 — 편집 E2 가 항목 I 의 경로 P(또는 그 상위·하위 경로)를 `set`/`unset`/`move_item` 으로 바꿨는데, 이번 계산(남은 편집)에서 그 경로를 마지막으로 바꾼 편집 E1 이 E2 와 다른 작성자(`author`+`device` 가 다름)이고, E2 를 쓸 때 E1 을 몰랐으면(E2 의 `prev` 편집이 정렬 순서에서 E1 보다 앞) `overwrites[{edit: E2, previous: E1, item: I, path: P}]` 로 보고한다(E2·경로마다 한 번). `prev` 가 없거나 null 이거나 그 파일이 없으면 판단하지 않는다. 같은 작성자의 연속 편집, E1 을 본 뒤의 편집, 스냅샷에 접힌 편집은 충돌이 아니다.
+- 시험 벡터: `spec/conformance/edit-apply.json`(입력 스냅샷·편집 → 기대 결과). 두 구현은 이 결과와 같아야 한다.
+
+### 21.5 접기(압축)
+- 남은 편집이 많아지면(맥: 50개 이상) 누구든 새 스냅샷을 쓸 수 있다: `rev` = 고른 스냅샷 rev + 1, `parent` = 고른 스냅샷 id, `folded` = 이번에 접은 편집 id, `timeline` = 그 결과.
+- **접는 범위는 남은 편집 정렬 순서의 앞부분(접두사)만**, 그리고 `created` 가 10분 이상 지난 것만 접는다(늦게 동기화된 편집이 순서를 뒤집을 여지를 줄임). 건너뛴 연산이 있던 편집도 접힌다.
+- 둘이 동시에 접어도 21.4 규칙으로 한 스냅샷이 골라지고, 다른 쪽이 접은 편집은 "남은 편집"으로 다시 적용되므로 결과가 같다.
+- 1.17 에서는 **아무 파일도 지우지 않는다**(편집·스냅샷 모두 남김). 정리 규칙은 이후 버전에서 정한다.
+
+### 21.6 리소스
+- `edit/resources/<rid>.json`(불변): `{ schema, id, kind(video|audio|image|font|other), path, name?, bytes?, hash?("sha256:<hex>"), duration?, width?, height?, fps?, hasVideo?, hasAudio?, created, author?, via? }`.
+  - `path`: **프로젝트 폴더 기준 상대 경로**, `resources/…` 또는 `versions/vNNN/<파일>`(예전 결과물을 소스로). 절대 경로·`..`·`\` 금지. 실물은 사용자 클라우드에만 둔다. `width`·`height` 는 회전 적용 후 표시 크기.
+  - id 는 바꾸지 않는다(실물을 옮기면 새 id 로 새 파일). 소스 교체는 항목의 `src` 를 바꾸는 편집이다. 같은 id 를 두 곳에서 동시에 만들지 않도록 id 는 짧은 무작위 값을 붙여 만든다(예: `r-k3f9x2`).
+  - **서버로 보낼 수 있는 공개 메타** = `path`·`name` 을 뺀 나머지(id·종류·길이·크기·해시).
+- 실물 파일이 아직 없거나 내려받는 중이면 렌더러는 그 항목을 "지원 안 함"(`reason: "리소스 없음"`)으로 보고하거나 기다린다.
+
+### 21.7 렌더러 능력과 렌더 요청
+- 맥은 `<워크스페이스>/.clipment/renderers/<machine>.json` 에 자기 렌더러 능력을 적는다(데몬 시작·주기, §20 과 같은 방식, 기기마다 한 파일): `{ schema, machine, renderer("ffmpeg"), agentVersion, contract, updated, kinds[], fields[](지원하는 필드 경로: "transform.crop", "style.stroke", "track.volume" …), effects[], text("png"|"drawtext"|"none"), notes[] }`. 폰 렌더러의 능력은 앱 안에 있다.
+- 폰은 자기가 못 하는 것(능력 밖 필드·effect, 너무 긴 영상, 발열)을 **"맥에서 렌더"** 로 넘길 수 있다: 요청 `render_timeline`(§2 whitelist 추가).
+  ```json
+  { "schema": 1, "id": "…", "type": "render_timeline", "version": 7, "head": "<편집 id>|null", "rev": 3,
+    "quality": "720p", "upload": false, "agent": "", "authorName": "개미", "message": "", "created": "…" }
+  ```
+  - `version`: 요청 때 본 최신 버전(참고). `head`·`rev`: 렌더할 편집 상태(21.4). `quality`(§13, 선택), `upload`(선택, 새 버전을 업로드용으로 지정).
+  - 맥은 AI 없이 그 상태를 렌더하고 새 버전으로 게시한다(§12·§13 그대로). 진행은 progress 로, 끝나면 `done` 메시지에 새 버전과 "지원 안 함" 개수를 적는다. 실패하면 `failed`(+ §20 code).
+- **게시 기록**: 타임라인으로 만든 버전의 `versions/vNNN/timeline.json`(§19)에는 기존 `items[]`(옛 리더용, 파생: 렌더에 쓴 항목, `name` = 리소스 파일 이름 또는 글자) 외에 다음을 함께 적는다:
+  - `edit`: `{ rev, snapshot, head, canvas, duration, tracks }` — 그 버전을 만든 타임라인 전체(불변 기록).
+  - `render`: `{ renderer, machine?, unsupported[] }`.
+- AI 의 역할(편집 모델 프로젝트): 영상을 직접 만들지 않고 **편집 묶음을 써서 타임라인을 고친 뒤** 렌더한다. 타임라인으로 표현 못 하는 편집이 필요하면 사람에게 묻거나(question 답글) 기존 방식으로 처리하고 그 사실을 적는다.
+
+### 21.8 호환
+- 1.16 이하 리더는 `edit/`·`resources/`·`renderers/`·`render_timeline`·timeline.json 의 `edit`/`render` 를 모르고 무시한다(`render_timeline` 은 whitelist 밖이라 실행하지 않음). `minReaderMajor` 는 그대로 1.
+- 편집 모델 프로젝트에서도 코멘트·답글·요청·게시 규칙(§1~§20)은 그대로다.

@@ -1,0 +1,4 @@
+{ "schema": 1, "machine": "Studio Mac", "renderer": "ffmpeg", "agentVersion": "0.13.0", "contract": "1.17", "updated": "2026-12-03T06:00:00.000Z",
+  "kinds": ["video", "overlay", "image", "text", "color", "audio", "narration", "music", "sfx"],
+  "fields": ["src", "start", "end", "sourceIn", "sourceOut", "speed", "volume", "fadeIn", "fadeOut", "fit", "muted", "hidden", "transform.x", "transform.y", "transform.scale", "transform.rotation", "transform.opacity", "transform.crop", "text", "style.size", "style.color", "style.background", "style.stroke", "style.align", "style.weight", "style.font", "style.maxWidth", "track.muted", "track.hidden", "track.volume", "canvas.background", "duration"],
+  "effects": ["blur", "color", "grayscale"], "text": "png", "notes": ["keyframes 는 아직 지원하지 않음 (지원 안 함 목록으로 보고)"] }
