@@ -76,6 +76,42 @@ describe('mcp server', () => {
     }
   }, 180000)
 
+  test('timeline_init: 새 프로젝트는 canvas, 기존 영상 버전은 from_latest(원본 우선)로 시작', async () => {
+    const root = tempRoot()
+    await initProject('fresh')
+    await initProject('old')
+    const clip = join(root, 'src.mp4')
+    spawnSync('/opt/homebrew/bin/ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x284:rate=15:duration=2', '-f', 'lavfi', '-i', 'sine=duration=2', '-shortest', '-pix_fmt', 'yuv420p', clip])
+    const c = await connect({ CLIPREV_ROOT: root, CLIPREV_AGENT: 'codex' })
+    try {
+      // 새 프로젝트 (영상 버전 없음): init → resource_add → timeline_apply → timeline_render(publish)
+      const none: any = await c.callTool({ name: 'timeline_init', arguments: { project: 'fresh', from_latest: true } })
+      expect(none.isError).toBe(true)
+      expect(none.content[0].text).toContain('canvas')
+      const i = text(await c.callTool({ name: 'timeline_init', arguments: { project: 'fresh', canvas: { width: 160, height: 284, fps: 15 } } }))
+      expect(i).toMatchObject({ existed: false, rev: 0 })
+      expect(i.timeline.tracks).toEqual([])
+      text(await c.callTool({ name: 'resource_add', arguments: { project: 'fresh', path: clip, id: 'r-src' } }))
+      text(await c.callTool({ name: 'timeline_apply', arguments: { project: 'fresh', note: '첫 컷', ops: [
+        { op: 'add_track', track: { id: 'main', kind: 'video', items: [{ id: 'clip-1', kind: 'video', src: 'r-src', start: 0, end: 2, sourceIn: 0 }] } },
+      ] } }))
+      expect(text(await c.callTool({ name: 'timeline_render', arguments: { project: 'fresh', publish: true, note: '첫 버전' } }))).toMatchObject({ version: 1, live: true })
+      expect(text(await c.callTool({ name: 'timeline_init', arguments: { project: 'fresh', canvas: { width: 90, height: 160, fps: 10 } } })).existed).toBe(true)
+      // 기존 영상 버전 프로젝트: 사람이 요청하면 최신 버전 영상(원본 우선)으로
+      text(await c.callTool({ name: 'publish_version', arguments: { project: 'old', video_path: clip, note: 'n' } }))
+      const both: any = await c.callTool({ name: 'timeline_init', arguments: { project: 'old', from_latest: true, canvas: { width: 90, height: 160, fps: 10 } } })
+      expect(both.isError).toBe(true)
+      const o = text(await c.callTool({ name: 'timeline_init', arguments: { project: 'old', from_latest: true } }))
+      expect(o).toMatchObject({ existed: false, version: 1, from: 'original' })
+      expect(o.timeline.canvas).toMatchObject({ width: 160, height: 284 })
+      expect(o.timeline.tracks[0].items[0]).toMatchObject({ id: 'clip-1', src: o.resource, start: 0, sourceIn: 0 })
+      const g = text(await c.callTool({ name: 'timeline_get', arguments: { project: 'old' } }))
+      expect(g.resources[0]).toMatchObject({ id: o.resource, available: true })
+    } finally {
+      await c.close()
+    }
+  }, 180000)
+
   test('tools: e2e flow incl. frame, wait, reply, progress; type whitelist', async () => {
     const root = tempRoot()
     await initProject('demo')
@@ -85,7 +121,7 @@ describe('mcp server', () => {
     const c = await connect({ CLIPREV_ROOT: root, CLIPREV_AGENT: 'codex' })
     try {
       const tools = (await c.listTools()).tools.map(t => t.name).sort()
-      expect(tools).toEqual(['add_comment', 'add_post_target', 'daemon_status', 'get_frame', 'get_posts', 'get_preferences', 'get_thread', 'health', 'index_root', 'list_comments', 'list_projects', 'list_proposals', 'list_versions', 'list_workspaces', 'preview_quality', 'propose_project', 'publish_version', 'reorder_post_targets', 'reply', 'report_progress', 'resource_add', 'resources_list', 'script_get', 'script_set', 'set_preferences', 'timeline_apply', 'timeline_get', 'timeline_render', 'upload_version', 'voice_generate', 'wait_for_requests', 'write_post'])
+      expect(tools).toEqual(['add_comment', 'add_post_target', 'daemon_status', 'get_frame', 'get_posts', 'get_preferences', 'get_thread', 'health', 'index_root', 'list_comments', 'list_projects', 'list_proposals', 'list_versions', 'list_workspaces', 'preview_quality', 'propose_project', 'publish_version', 'reorder_post_targets', 'reply', 'report_progress', 'resource_add', 'resources_list', 'script_get', 'script_set', 'set_preferences', 'timeline_apply', 'timeline_get', 'timeline_init', 'timeline_render', 'upload_version', 'voice_generate', 'wait_for_requests', 'write_post'])
       expect(text(await c.callTool({ name: 'list_projects', arguments: {} }))[0].id).toBe('demo')
       const meta = text(await c.callTool({ name: 'publish_version', arguments: { project: 'demo', video_path: clip, note: 'n' } }))
       expect(meta.version).toBe(1)

@@ -1,5 +1,10 @@
 # 변경 이력
 
+## Unreleased (0.14.1) — 폰 직접 편집 숨김: 사람은 코멘트만, 타임라인은 AI 가 시작
+- 앱이 편집 화면 입구를 기능 플래그 뒤로 숨겨(기본 꺼짐) 폰은 `edit/` 를 만들지 않는다. 모든 수정은 코멘트로 온다.
+- **MCP `timeline_init`** / CLI `timeline-init`: `canvas` 로 빈 타임라인 시작(새 프로젝트), `from_latest`(또는 `version`)로 기존 영상 버전에서 시작 — 폰 EditStart 와 같은 규칙(버전에 고정된 edit 가 있으면 이어받기, 아니면 그 버전 영상을 원본 우선·없으면 미리보기로 리소스 등록해 main 트랙 `clip-1` 하나). 이미 있으면 그대로(`existed`). 코어 `startTimelineFromVersion`(`src/core/edit/start.ts`).
+- 지침(MCP instructions·apply-feedback 스킬·AGENTS.md): 새 프로젝트(영상 버전 없음, 또는 요청·지침이 타임라인 지정)는 첫 편집부터 timeline_init → resource_add → timeline_apply → timeline_render(publish=true). 기존 영상 버전 프로젝트는 기존 방식 유지, 사람이 "타임라인으로 바꿔"라고 명시할 때만 from_latest 로 전환. 계약 변경 없음.
+
 ## Unreleased (0.14.0) — 영상 없는 버전 (계약 1.18, SPEC §22)
 - **편집 모델 프로젝트의 새 버전은 영상을 인코딩하지 않는다**: `timeline_render(publish=true)`·`clipment render --publish` 가 `versions/vNNN/meta.json`(`live{rev,snapshot,head,resources,bytes}`, `file`·`original` 없음) + `timeline.json`(`edit` + 옛 리더용 `items`) (+ `script.json`) 만 폴더째 게시한다. 폰이 리소스를 받아 실시간 합성 재생. 마지막 버전과 같은 타임라인이면 새 버전을 만들지 않음(`reused`). 기존 `publish_version`(AI 가 만든 영상) 은 그대로.
 - **프레임**: `get_frame`/`clipment frame` 이 영상 없는 버전이면 그 버전에 고정된 타임라인에서 그 시각 한 프레임만 ffmpeg 로 합성(`frameTimeline` — 보이는 화면 항목만, 배속 반영 sourceIn, 페이드는 불투명도로; `buildRenderPlan` still 모드, 영역 drawbox 포함). 전체 렌더 없음.

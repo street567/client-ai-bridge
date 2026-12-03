@@ -36,6 +36,11 @@
 7. 새 버전 게시: `publish_version` / `cliprev publish <project> <video> --note "<요약>"`
 8. 완료: `report_progress` done(또는 failed) / `cliprev progress <project> <requestId> done "<요약>" --agent codex`
 
+## 타임라인 시작 (폰은 직접 편집하지 않음 — 수정은 모두 코멘트로)
+사람은 폰에서 영상을 직접 편집하지 않고 코멘트로만 수정을 요청합니다. 편집 타임라인(`edit/`)은 AI 가 시작합니다.
+- **새 프로젝트** = 아직 영상 버전이 없는 프로젝트(제안 승인 직후 포함), 또는 요청 message·작업 지침이 타임라인 방식을 지정한 프로젝트: 첫 편집부터 `cliprev timeline-init <project> --canvas 1080x1920@30`(MCP `timeline_init` canvas) → `cliprev resource-add <project> <소스>` → `cliprev timeline-apply <project> ops.json` → `cliprev render <project> --publish`(영상 없는 버전). 영상 파일을 `publish` 로 올리지 않습니다(지침이 기존 방식을 명시하면 그것을 따름).
+- **기존 영상 버전 프로젝트**(`edit/` 없음)는 기존 방식 그대로. 사람이 "타임라인으로 바꿔"라고 명시했을 때만 `cliprev timeline-init <project> --from-latest`(MCP `timeline_init` from_latest=true): 최신 버전에 고정된 타임라인이 있으면 이어받고, 없으면 그 버전 영상(원본 우선, 없으면 미리보기)을 main 트랙 clip-1 하나로 시작합니다.
+
 ## 편집 모델 프로젝트 (SPEC §21, `edit/` 가 있는 프로젝트)
 - 확인: `cliprev timeline <project> --json` 의 `exists`. 있으면 영상을 ffmpeg 로 직접 만들지 말고 타임라인을 고친 뒤 렌더합니다.
 - 고치기: 연산 배열 JSON 파일을 만들어 `cliprev timeline-apply <project> ops.json --note "<요약>"` (적용 못 하는 연산이 있으면 아무것도 쓰지 않음). 연산: add_track·update_track·remove_track·move_track·add_item·update_item(set/unset 점 경로)·remove_item·move_item·split_item·set_timeline.

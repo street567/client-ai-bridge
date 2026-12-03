@@ -12,7 +12,7 @@ import {
   formatRegions, regionLegend, listComments, listProjects, listReplies, listRequests, listVersions, PROGRESS_STATES,
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
-  loadEditState, writeEdit, initTimeline, renderProjectTimeline, addResource, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
+  loadEditState, writeEdit, initTimeline, startTimelineFromVersion, renderProjectTimeline, addResource, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
   type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
@@ -44,6 +44,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   quality --workspace <ws> [값|--clear] [--json]               워크스페이스 기본 작업용 화질 (workspace.json previewQuality)
   upload-version <project> [N|--clear] [--json]   업로드용 버전 보기·지정·해제 (SPEC §12; 지정이 없으면 원본 있는 최신 → 최신)
   timeline <project> [--head ID] [--json]     편집 타임라인 보기 (SPEC §21: edit/ 가 있는 프로젝트) — 트랙·항목·rev·head·건너뛴 연산
+  timeline-init <project> (--canvas WxH@fps | --from-latest | --version N) [--force]
+                                              편집 타임라인 시작: 새 프로젝트는 빈 캔버스, 기존 영상 버전은 사람이 요청했을 때만 그 버전(원본 우선)으로
   timeline-apply <project> <ops.json> [--note N] [--canvas WxH@fps] [--force]
                                               편집 묶음 쓰기 (ops 배열 JSON 파일). 적용 못 하는 연산이 있으면 아무것도 쓰지 않음.
                                               타임라인이 없으면 --canvas 1080x1920@30 으로 시작
@@ -129,7 +131,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, 'from-latest': { type: 'boolean' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
     },
   })
 
@@ -243,6 +245,19 @@ async function main() {
       for (const k of st.skipped) console.log(`건너뜀: ${k.edit} #${k.index} ${k.op} (${k.reason})`)
       for (const w of st.overwrites) console.log(`덮어씀: ${w.edit} ← ${w.previous} ${w.item}.${w.path}`)
       return
+    }
+    case 'timeline-init': {
+      const project = need(p[0], 'project')
+      if (o['from-latest'] || o.version !== undefined) {
+        if (o.canvas) throw new ValidationError('--canvas 와 --from-latest/--version 은 함께 쓸 수 없습니다')
+        const r = await startTimelineFromVersion(project, { version: intOpt(o.version, 'version'), force: o.force })
+        return json({ existed: r.existed, version: r.version, from: r.from, resource: r.resource, rev: r.state.rev, head: r.state.head, duration: r.state.duration, timeline: r.state.timeline })
+      }
+      const m = /^(\d+)x(\d+)@(\d+(?:\.\d+)?)$/.exec(o.canvas ?? '')
+      if (!m) throw new ValidationError('--canvas 1080x1920@30 또는 --from-latest 가 필요합니다')
+      const existed = !!(await loadEditState(project))
+      const st = await initTimeline(project, { width: Number(m[1]), height: Number(m[2]), fps: Number(m[3]) }, { force: o.force })
+      return json({ existed, rev: st.rev, head: st.head, duration: st.duration, timeline: st.timeline })
     }
     case 'timeline-apply': {
       const project = need(p[0], 'project')
