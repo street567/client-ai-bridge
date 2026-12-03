@@ -3,6 +3,16 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.18.0 — 영상 없는 버전 (타임라인으로 재생 · 인코딩은 내보내기 때만)
+- §22 편집 모델 프로젝트의 새 버전 = `versions/vNNN/meta.json`(+ `live{rev,snapshot,head,resources[],bytes}`, `file`·`original` 없음, width/height/fps = canvas) + `timeline.json`(`edit` 필수, 옛 리더용 `items`). 영상을 인코딩하지 않는다. 폰은 리소스 원본을 받아(진행률 = `live.bytes`) 그 버전에 고정된 `edit` 로 실시간 합성 재생, 코멘트 시각은 그 타임라인 기준. 파생 규칙 시험 벡터 `conformance/live-meta.json`.
+- §22.3 내보내기(업로드용 인코딩) 결과는 **그 버전 폴더 안** `versions/vNNN/exports/<id>.mp4` + `<id>.json`(불변, 영상 먼저·정보 나중, 현재 = (created,id) 최대). 스키마 `export`. 요청 `render_timeline` 에 선택 `export: true`(버전에 고정된 edit 를 렌더, `upload` 면 그 버전을 업로드용 지정). `export` 없는 형식은 1.17 호환용으로 유지.
+- §12 업로드용 버전 기본 규칙 ②에 "내보내기 있는 버전" 포함, 업로드 파일 = 원본 > 현재 내보내기.
+- §22.4 리소스 보존: 어느 버전·스냅샷·편집이 참조하는 리소스(실물·정보 파일, `versions/vNNN/` 경로 소스 포함)는 지우지 않는다.
+- §22.5 호환: 1.17 이하 앱은 그 버전을 "영상 파일 없음"으로 보여 준다(깨지지 않음) — MINOR.
+- §21.4 명시: `overwrites` 보고 순서 = 적용 순서(한 연산 안은 `unset` 배열 순서 → `set` 키 오름차순, 파일 안 키 순서와 무관). 시험 벡터 사례 추가.
+- §21.2 명시: `color` 항목의 색 = `style.color`, 없으면 항목 `color`(옛 쓰기), 둘 다 없으면 검정.
+- `validate.sh`: `fixtures/valid/<스키마>.<사례>.json` 추가 유효 예시도 검증(`meta.live`, `request.export`). 잘못된 예시 `meta.live-*`·`export.*`·`request.export-not-bool`.
+
 ## 1.17.0 — 편집 타임라인 (스냅샷 + 불변 편집 로그 · 리소스 ID · 렌더러 능력 · 맥에서 렌더)
 - §21 `<프로젝트>/edit/`: 타임라인 = 편집의 단일 원본. `snapshots/<id>.json`(불변 스냅샷: rev·parent·folded·timeline) + `ops/<id>.json`(불변 편집 묶음: ops[] — add/update/remove/move_track, add/update/remove/move/split_item, set_timeline; update 는 점 경로 필드 패치) + `resources/<rid>.json`(불변 리소스 정보: 프로젝트 기준 상대 경로·종류·길이·크기·해시, 공개 메타 = 경로·이름 뺀 것). 고쳐 쓰는 편집 파일은 두지 않는다(iCloud 충돌 안전).
 - 타임라인 형식: canvas · tracks(아래→위) · items(id·kind·src·start/end·sourceIn/sourceOut·speed·volume·fadeIn/fadeOut·fit·transform{x,y,scale,rotation,opacity,crop}·text/style·keyframes·effects[{type,params}] 열린 배열). 모르는 필드·op·effect 는 보존하고, 렌더러는 지원 못 하는 것을 `unsupported` 로 보고(조용히 버리지 않음).

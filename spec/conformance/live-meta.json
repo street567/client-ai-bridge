@@ -1,0 +1,197 @@
+{
+ "description": "SPEC §22.1 영상 없는 버전 meta 파생 시험 벡터. 입력 timeline(버전에 고정할 타임라인)·resources(edit/resources 정보 파일 내용) → expected: meta.live.resources(모든 트랙·항목(숨김 포함)의 src 를 중복 없이 문자열 오름차순), meta.live.bytes(그 리소스 정보의 bytes 합, 정보 파일이 없거나 bytes 가 없으면 0), duration(timeline.duration, 없으면 항목 end 최댓값, 소수 3자리), width·height·fps(canvas).",
+ "cases": [
+  {
+   "name": "숨김 항목·숨김 트랙도 참조로 센다, 같은 리소스는 한 번, 크기 모르는 리소스는 0",
+   "timeline": {
+    "canvas": {
+     "width": 1080,
+     "height": 1920,
+     "fps": 30
+    },
+    "tracks": [
+     {
+      "id": "main",
+      "kind": "video",
+      "items": [
+       {
+        "id": "c2",
+        "kind": "video",
+        "src": "r-b",
+        "start": 0,
+        "end": 5.25
+       },
+       {
+        "id": "c1",
+        "kind": "video",
+        "src": "r-a",
+        "start": 5.25,
+        "end": 9.5
+       },
+       {
+        "id": "c3",
+        "kind": "video",
+        "src": "r-c",
+        "start": 9.5,
+        "end": 12,
+        "hidden": true
+       }
+      ]
+     },
+     {
+      "id": "txt",
+      "kind": "text",
+      "items": [
+       {
+        "id": "title",
+        "kind": "text",
+        "start": 0,
+        "end": 3,
+        "text": "안녕",
+        "style": {
+         "color": "#FFFFFF"
+        }
+       }
+      ]
+     },
+     {
+      "id": "old",
+      "kind": "overlay",
+      "hidden": true,
+      "items": [
+       {
+        "id": "o1",
+        "kind": "overlay",
+        "src": "r-d",
+        "start": 1,
+        "end": 2
+       }
+      ]
+     },
+     {
+      "id": "bgm",
+      "kind": "audio",
+      "items": [
+       {
+        "id": "m1",
+        "kind": "music",
+        "src": "r-a",
+        "start": 0,
+        "end": 11.0004
+       }
+      ]
+     }
+    ]
+   },
+   "resources": [
+    {
+     "schema": 1,
+     "id": "r-a",
+     "kind": "video",
+     "path": "resources/a.mp4",
+     "bytes": 100,
+     "created": "2026-12-03T06:00:00.000Z"
+    },
+    {
+     "schema": 1,
+     "id": "r-b",
+     "kind": "video",
+     "path": "resources/b.mp4",
+     "bytes": 250,
+     "created": "2026-12-03T06:00:00.000Z"
+    },
+    {
+     "schema": 1,
+     "id": "r-c",
+     "kind": "video",
+     "path": "resources/c.mp4",
+     "created": "2026-12-03T06:00:00.000Z"
+    },
+    {
+     "schema": 1,
+     "id": "r-d",
+     "kind": "video",
+     "path": "versions/v001/preview.mp4",
+     "bytes": 5,
+     "created": "2026-12-03T06:00:00.000Z"
+    }
+   ],
+   "expected": {
+    "resources": [
+     "r-a",
+     "r-b",
+     "r-c",
+     "r-d"
+    ],
+    "bytes": 355,
+    "duration": 12,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+   }
+  },
+  {
+   "name": "duration 필드가 있으면 그것, 정보 파일이 없는 리소스도 목록에는 넣는다",
+   "timeline": {
+    "canvas": {
+     "width": 720,
+     "height": 1280,
+     "fps": 24,
+     "background": "#101010"
+    },
+    "duration": 7.5,
+    "tracks": [
+     {
+      "id": "main",
+      "items": [
+       {
+        "id": "bg",
+        "kind": "color",
+        "start": 0,
+        "end": 7.5,
+        "style": {
+         "color": "#202020"
+        }
+       },
+       {
+        "id": "img",
+        "kind": "image",
+        "src": "r-z",
+        "start": 1,
+        "end": 4
+       },
+       {
+        "id": "v",
+        "kind": "video",
+        "src": "r-y",
+        "start": 2,
+        "end": 9
+       }
+      ]
+     }
+    ]
+   },
+   "resources": [
+    {
+     "schema": 1,
+     "id": "r-y",
+     "kind": "video",
+     "path": "resources/y.mov",
+     "bytes": 4096,
+     "created": "2026-12-03T06:00:00.000Z"
+    }
+   ],
+   "expected": {
+    "resources": [
+     "r-y",
+     "r-z"
+    ],
+    "bytes": 4096,
+    "duration": 7.5,
+    "width": 720,
+    "height": 1280,
+    "fps": 24
+   }
+  }
+ ]
+}

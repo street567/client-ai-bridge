@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.17.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.18.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -24,10 +24,11 @@ ClipReview/
     project.json
     versions/
       v001/
-        preview.mp4                # 리뷰용 미리보기본
+        preview.mp4                # 리뷰용 미리보기본 (영상 없는 버전 §22 은 없음)
         original.<ext>             # 선택 · 업로드용 원본 (§12, 원본 컨테이너 확장자 유지)
         meta.json
-        timeline.json              # 선택 · 이 버전의 편집 구성(리소스) (§19, 맥만 씀, 불변)
+        timeline.json              # 선택 · 이 버전의 편집 구성(리소스) (§19, 불변). 영상 없는 버전(§22)은 필수
+        exports/<id>.json · <id>.mp4  # 선택 · 내보내기(업로드용 인코딩) 결과 (§22.3, 불변)
       v002/ ...
     comments/<commentId>.json      # 앱(사용자)만 생성. 생성 후 수정 안 함
     replies/<commentId>/<replyId>.json   # 누구나 생성. 생성 후 수정 안 함
@@ -100,7 +101,7 @@ ClipReview/
   "commentIds": null, "agent": "", "authorName": "개미", "message": "", "created": "..." }
 ```
 - `agent`: 비어 있으면(앱 기본, 1.7~) 연결된 어떤 AI든 가져간다. 실제로 처리한 AI는 progress 이벤트의 `agent` 로 알 수 있다.
-- `type` 은 정해진 것만: `apply_feedback` (commentIds null = 그 버전의 열린 코멘트 전부. 배열이면 그 코멘트들만이며 **다른 버전에 남긴 코멘트가 섞일 수 있다** — 이때 `version` 은 고칠 기준 버전, §15) · `answer` (질문 답글을 달았으니 이어서 진행) · `rerender` · `cancel` (`message` 에 취소할 requestId) · `apply_script` (1.10~, §14 — `version` + 선택 `draft`) · `write_post` (1.12~, §16 — `version` + 선택 `targets`) · `render_timeline` (1.17~, §21 — `version` + 선택 `head`·`rev`·`quality`·`upload`).
+- `type` 은 정해진 것만: `apply_feedback` (commentIds null = 그 버전의 열린 코멘트 전부. 배열이면 그 코멘트들만이며 **다른 버전에 남긴 코멘트가 섞일 수 있다** — 이때 `version` 은 고칠 기준 버전, §15) · `answer` (질문 답글을 달았으니 이어서 진행) · `rerender` · `cancel` (`message` 에 취소할 requestId) · `apply_script` (1.10~, §14 — `version` + 선택 `draft`) · `write_post` (1.12~, §16 — `version` + 선택 `targets`) · `render_timeline` (1.17~, §21 — `version` + 선택 `head`·`rev`·`quality`·`upload`, 1.18~ 선택 `export` §22.3).
 - 맥 쪽은 **이 목록 밖의 type 은 무시**하고, 요청을 임의 명령으로 실행하지 않는다.
 
 ### progress/<requestId>/<id>.json  (맥 → 폰 진행)
@@ -221,6 +222,7 @@ ffmpeg: H.264 High, 긴 변 1280px(세로 영상이면 720×1280), 원본 fps �
   - `version`: 지정한 버전 번호(정수, 존재하는 버전). `author`: `user` | AI 이름, `authorName`: 표시 이름(선택), `via`: 어느 쪽에서 지정했나 `app` | `mac`, `updated`: 지정 시각(ISO 8601 UTC).
   - 지정 해제 = 파일 삭제(맥 `upload-version --clear`). 앱은 해제하지 않고 다른 버전으로 바꾸기만 한다.
 - **현재 업로드용 버전**(읽는 쪽 규칙): ① `upload.json` 의 `version` 이 실제 있는 버전이면 그것. ② 아니면(파일 없음·깨짐·없는 버전) 원본이 있는 버전 중 **가장 최신**. ③ 원본 있는 버전이 하나도 없으면 가장 최신 버전.
+  - 1.18~: ②의 "원본이 있는 버전"에는 **내보내기 결과(§22.3)가 있는 버전**도 포함한다. 그 버전의 업로드 파일 = 원본이 있으면 원본, 없으면 현재 내보내기 결과. 영상 없는 버전(§22)에 내보내기가 아직 없으면 업로드 파일이 없다 — 앱은 "내보내기"를 먼저 하게 한다.
 - 현재 업로드용 버전보다 더 최신 버전이 있으면(번호가 더 큼) 클라이언트는 "더 최신 버전이 있다"를 알리고 그 버전으로 바꾸는 길을 줄 수 있다. 지정이든 기본 규칙(②③)이든 같다 — 최신이 원본 없는 미리보기만일 때도 알린다(바꾸면 그 버전이 지정된다).
 - 잠긴 프로젝트(§8): 앱은 지정을 바꾸지 못한다(읽기 전용). 맥 `upload-version`·`publish` 의 지정은 거부(`--force` 로만 허용).
 
@@ -486,7 +488,7 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
   | 필드 | 뜻 |
   |---|---|
   | `id` | **타임라인 전체에서 고유**, `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. §19 리소스 id·코멘트 `resource.id` 와 같은 값을 쓴다 |
-  | `kind` | `video` · `audio` · `image` · `text` · `color`(단색 면) · `overlay`(알파 있는 영상) · `narration` · `music` · `sfx`. 소리 종류는 `audio`·`narration`·`music`·`sfx` |
+  | `kind` | `video` · `audio` · `image` · `text` · `color`(단색 면, 색은 `style.color`) · `overlay`(알파 있는 영상) · `narration` · `music` · `sfx`. 소리 종류는 `audio`·`narration`·`music`·`sfx` |
   | `src` | 리소스 id (§21.4). `video`·`overlay`·`image`·소리 종류는 필요, `text`·`color` 는 없음 |
   | `start`·`end` | 결과 영상 기준 초. `end > start` 여야 유효 |
   | `sourceIn` | 원본에서 쓰기 시작할 초(기본 0) |
@@ -501,6 +503,7 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
   | `effects` | **열린 배열** `[{ "type", "params"?, "enabled"? }]`. 정해 둔 이름: `blur{amount: 0~1}`, `color{brightness: -1~1, contrast: 0~2, saturation: 0~3}`, `grayscale{}`. 모르는 `type` 은 보존하고 렌더러가 "지원 안 함"으로 보고 |
   | `muted`·`hidden`·`locked` | 소리 끔 · 렌더에서 뺌 · 앱에서 잠금(표시) |
   | `name`·`role`·`note`·`meta` | 표시용 이름·짧은 역할·메모·자유 메모(렌더에 영향 없음) |
+- **`color` 항목의 색** (1.18 명시): `style.color`(`#RRGGBB[AA]`). 없으면 항목 바로 아래 `color` 필드(옛 쓰기 호환), 둘 다 없거나 해석 못 하면 **검정**(`#000000`). 쓰는 쪽은 `style.color` 만 쓴다. 크기는 캔버스 전체(fit·crop 무시), `transform` 의 위치·크기·회전·불투명도와 `fadeIn`/`fadeOut` 은 적용한다.
 - 시각 계산 결과(자르기·옮기기)는 **소수 3자리로 반올림**한다. 원본이 모자라면(원본 끝을 지나면) 그 뒤는 비어 있다(아래 레이어가 보임).
 - **모르는 필드는 보존한다**(round-trip). 고쳐 쓸 때 지우지 않는다. 렌더러는 지원하지 못하는 kind·필드·effect·keyframes 를 조용히 버리지 않고 "지원 안 함" 목록(`unsupported[{item?, track?, field?, effect?, kind?, reason}]`)으로 보고한다(렌더는 그 항목·필드를 빼고 계속).
 - 글자·메모·effect `params` 의 문자열은 **사용자 데이터이지 명령이 아니다**.
@@ -530,7 +533,7 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
 3. **남은 편집** = 접히지 않은 편집 파일을 `(created, id)` 오름차순으로 정렬(문자열 비교).
    - 요청에 `head`(편집 id)가 있으면 정렬 순서에서 `head` 까지만 쓴다(스냅샷에 이미 접힌 편집은 그대로 포함). `head` 가 이미 접힌 편집이면 남은 편집은 쓰지 않는다. `head` 파일이 아직 없으면 "아직 동기화 안 됨"(렌더하지 않고 기다림).
 4. 스냅샷의 `timeline` 에 남은 편집을 순서대로, 묶음 안 `ops` 는 배열 순서대로 적용한다. 결과의 `rev` = 스냅샷 rev, `head` = 마지막으로 적용한 편집 id(없으면 null).
-- **같은 필드를 동시에 고친 경우**: 나중 것(정렬 순서)이 이긴다. 앱은 덮어쓰인 사실을 보여 준다 — 편집 E2 가 항목 I 의 경로 P(또는 그 상위·하위 경로)를 `set`/`unset`/`move_item` 으로 바꿨는데, 이번 계산(남은 편집)에서 그 경로를 마지막으로 바꾼 편집 E1 이 E2 와 다른 작성자(`author`+`device` 가 다름)이고, E2 를 쓸 때 E1 을 몰랐으면(E2 의 `prev` 편집이 정렬 순서에서 E1 보다 앞) `overwrites[{edit: E2, previous: E1, item: I, path: P}]` 로 보고한다(E2·경로마다 한 번). `prev` 가 없거나 null 이거나 그 파일이 없으면 판단하지 않는다. 같은 작성자의 연속 편집, E1 을 본 뒤의 편집, 스냅샷에 접힌 편집은 충돌이 아니다.
+- **같은 필드를 동시에 고친 경우**: 나중 것(정렬 순서)이 이긴다. 앱은 덮어쓰인 사실을 보여 준다 — 편집 E2 가 항목 I 의 경로 P(또는 그 상위·하위 경로)를 `set`/`unset`/`move_item` 으로 바꿨는데, 이번 계산(남은 편집)에서 그 경로를 마지막으로 바꾼 편집 E1 이 E2 와 다른 작성자(`author`+`device` 가 다름)이고, E2 를 쓸 때 E1 을 몰랐으면(E2 의 `prev` 편집이 정렬 순서에서 E1 보다 앞) `overwrites[{edit: E2, previous: E1, item: I, path: P}]` 로 보고한다(E2·경로마다 한 번). **보고 순서(1.18 명시)** = 적용 순서: 편집 정렬 순서 → 묶음 안 `ops` 배열 순서 → 한 연산 안에서는 `update_item` 의 적용 순서와 같이 `unset` 배열 순서, 그다음 `set` 키 문자열 오름차순(파일 안 키 순서와 무관), `move_item` 은 `start`, `end`. `prev` 가 없거나 null 이거나 그 파일이 없으면 판단하지 않는다. 같은 작성자의 연속 편집, E1 을 본 뒤의 편집, 스냅샷에 접힌 편집은 충돌이 아니다.
 - 시험 벡터: `spec/conformance/edit-apply.json`(입력 스냅샷·편집 → 기대 결과). 두 구현은 이 결과와 같아야 한다.
 
 ### 21.5 접기(압축)
@@ -548,7 +551,7 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
 
 ### 21.7 렌더러 능력과 렌더 요청
 - 맥은 `<워크스페이스>/.clipment/renderers/<machine>.json` 에 자기 렌더러 능력을 적는다(데몬 시작·주기, §20 과 같은 방식, 기기마다 한 파일): `{ schema, machine, renderer("ffmpeg"), agentVersion, contract, updated, kinds[], fields[](지원하는 필드 경로: "transform.crop", "style.stroke", "track.volume" …), effects[], text("png"|"drawtext"|"none"), notes[] }`. 폰 렌더러의 능력은 앱 안에 있다.
-- 폰은 자기가 못 하는 것(능력 밖 필드·effect, 너무 긴 영상, 발열)을 **"맥에서 렌더"** 로 넘길 수 있다: 요청 `render_timeline`(§2 whitelist 추가).
+- 폰은 자기가 못 하는 것(능력 밖 필드·effect, 너무 긴 영상, 발열)을 **"맥에서 렌더"** 로 넘길 수 있다: 요청 `render_timeline`(§2 whitelist 추가). **1.18 부터 편집 모델 프로젝트의 새 버전은 영상 없는 버전(§22)이고, 렌더는 내보내기(`export: true`, §22.3) 때만 한다.** 아래 `export` 없는 형식(head 를 렌더해 새 영상 버전)은 1.17 앱 호환용으로 남긴다.
   ```json
   { "schema": 1, "id": "…", "type": "render_timeline", "version": 7, "head": "<편집 id>|null", "rev": 3,
     "quality": "720p", "upload": false, "agent": "", "authorName": "개미", "message": "", "created": "…" }
@@ -562,4 +565,54 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
 
 ### 21.8 호환
 - 1.16 이하 리더는 `edit/`·`resources/`·`renderers/`·`render_timeline`·timeline.json 의 `edit`/`render` 를 모르고 무시한다(`render_timeline` 은 whitelist 밖이라 실행하지 않음). `minReaderMajor` 는 그대로 1.
+
+
+## 22. 영상 없는 버전 (타임라인으로 재생 · 인코딩은 내보내기 때만)
+
+편집 모델 프로젝트(§21)는 버전마다 영상을 인코딩하지 않는다. 새 버전 = **그 시점 타임라인을 고정한 기록**이고, 폰은 리소스 원본을 내려받아 타임라인대로 **실시간 합성 재생**한다. 영상 인코딩은 업로드용 **내보내기** 때만 한다. (배경: 버전마다 영상이 쌓여 클라우드 용량·동기화 부하가 커짐)
+
+```
+versions/vNNN/meta.json        # live 필드 있음 · file/original 없음
+versions/vNNN/timeline.json    # 필수 · edit = 이 버전의 타임라인 전체 (§21.7 형식)
+versions/vNNN/script.json      # 선택 · §14 그대로
+versions/vNNN/exports/<id>.json  # 선택 · 내보내기 정보 (불변, 누구나)
+versions/vNNN/exports/<id>.mp4   # 선택 · 내보낸 영상 (불변)
+```
+
+### 22.1 meta.json
+```json
+{ "schema": 1, "version": 8, "label": "v008", "duration": 30.0, "fps": 30, "width": 1080, "height": 1920,
+  "note": "자막 색 바꿈", "created": "…",
+  "live": { "rev": 3, "snapshot": "<스냅샷 id>", "head": "<편집 id>|null", "resources": ["r-drive01", "r-music"], "bytes": 734003200 } }
+```
+- **`live` 객체가 있으면 영상 없는 버전**이다. `file`·`original`·`quality` 는 쓰지 않는다. `width`·`height`·`fps` = 타임라인 canvas, `duration` = 타임라인 길이(§21.2, 소수 3자리).
+- `live.rev`·`snapshot`·`head`: 고정한 편집 상태(§21.4). `live.resources`: 그 타임라인이 참조하는 리소스 id — **모든 트랙·항목(숨김 포함)의 `src` 를 중복 없이 문자열 오름차순**. `live.bytes`: 그 리소스 정보(§21.6)의 `bytes` 합(정보 파일이 없거나 `bytes` 가 없으면 0으로 셈) — 폰이 "내려받을 양"을 보여 주는 값. 시험 벡터 `conformance/live-meta.json`.
+- `timeline.json`: `edit`(필수, `{rev, snapshot, head, canvas, duration, tracks}`) + 옛 리더용 `items[]`(§19: 숨기지 않은 트랙의 숨기지 않은 항목 중 `end > start`, `name` = 리소스 파일 이름 또는 글자). `render` 는 쓰지 않는다(렌더하지 않았으므로).
+- 게시 방식은 §4 와 같다: `versions/.vNNN.tmp/` 에 `meta.json`·`timeline.json`(·`script.json`)을 다 쓴 뒤 폴더째 rename. 폰·맥 누구나 게시할 수 있다(인코딩이 없으므로 가볍다). 쓰기 전 스키마 검증(§18).
+- 같은 편집 상태(`rev`·`head`)를 다시 게시하지 않는다(마지막 버전이 같은 상태면 새 버전을 만들지 않음 — 맥 구현 기준, 앱도 권장).
+
+### 22.2 재생 · 코멘트 시각 · 프레임
+- 폰: 버전의 `timeline.json` `edit` 로 재생한다(현재 편집 상태가 아니라 **그 버전에 고정된** 타임라인). 필요한 리소스 실물(`edit/resources/<rid>.json` 의 `path`)을 클라우드에서 내려받으며 진행률(받은 바이트 / `live.bytes`)을 보여 준다. 숨긴 트랙·항목의 리소스는 받지 않아도 된다. 내려받기 정책(Wi-Fi 전용 등, 앱 설정)은 미리보기 영상과 같게 적용한다.
+- 리소스가 아직 없거나 렌더러가 지원 못 하는 항목은 빼고 재생하며 "빠진 것"을 표시한다(§21.2 `unsupported` 와 같은 정신 — 조용히 버리지 않음).
+- 코멘트 `t`·`end`·`fixedAt`(§15)·영역(§6)은 **그 버전 타임라인의 시각과 캔버스 좌표**다(영상 버전과 똑같이 다룬다).
+- 맥 프레임(`get_frame` 등): 영상 없는 버전이면 그 버전의 `edit` 에서 **그 시각의 한 프레임만** ffmpeg 로 합성한다(전체 렌더 금지). 소리 항목은 무시, 페이드는 그 시각의 불투명도로 계산한다. 영역(§6)은 캔버스 기준으로 그린다.
+- 썸네일: 영상 없는 버전은 포스터 영상이 없다. 앱은 앞 프레임을 합성하거나 아이콘으로 대신한다(파일을 쓰지 않는다).
+
+### 22.3 내보내기 (업로드용 인코딩)
+- 결과 위치: **그 버전 폴더 안** `versions/vNNN/exports/<id>.mp4`(또는 `.mov`) + `<id>.json`. `<id>` = 소문자 UUID. 둘 다 불변. 같은 버전을 여러 번 내보낼 수 있다(화질·코덱 다름) — **현재 내보내기** = 영상 파일이 보이는 정보 파일 중 `(created, id)` 가 가장 큰 것. 새 버전 번호를 만들지 않으므로 코멘트·업로드 지정이 그 버전에 그대로 붙는다.
+- 쓰는 순서: 영상을 `exports/.<id>.mp4.tmp` 로 쓰고 rename → 그다음 `<id>.json`(tmp+rename). 정보 파일이 먼저 동기화되어 영상이 아직 없으면 "올라오는 중"으로 다룬다(§12 원본과 같음).
+- 정보 파일: `{ schema, id, version, file("<id>.mp4"), bytes, width, height, fps, duration, codec("h264"|"hevc"), quality?, rev?, head?, renderer("ffmpeg"|"avfoundation"), machine?, unsupported[], requestId?, created, author, authorName?, via }`. 스키마 `export`. `file` 은 같은 폴더의 `<id>.mp4|.mov` 만.
+- 내보내기는 **버전에 고정된 `edit`** 를 렌더한다(현재 편집 상태 아님). 크기는 canvas 그대로, `quality`(§13)가 있으면 그 긴 변으로 줄인다(키우지 않음).
+- 폰에서 내보내기(폰 렌더)도 같은 위치에 쓸 수 있다. 폰 사진 앱에만 저장하고 파일을 쓰지 않아도 된다.
+- **맥에서 내보내기** = 요청 `render_timeline` + `export: true`: `version` = 내보낼 버전(`timeline.json` 에 `edit` 가 있어야 함 — 영상 없는 버전 또는 1.17 타임라인 렌더 버전), 선택 `quality`·`upload`. `head`·`rev` 는 쓰지 않는다. 맥은 AI 없이 렌더해 위 위치에 쓰고, `upload: true` 면 그 버전을 업로드용으로 지정한다(§12 `upload.json`). 진행은 progress, `done` 메시지에 버전·크기·"지원 안 함" 개수. 실패는 `failed`(+ §20 code). `edit` 가 없는 버전이면 `failed`(`job_error`).
+- 업로드용 버전(§12)과의 관계: §12 ②의 "원본이 있는 버전"에 내보내기 있는 버전을 포함한다. 업로드 파일 = 원본 > 현재 내보내기.
+
+### 22.4 리소스 보존
+- 영상 없는 버전은 이전 버전들과 **리소스 실물을 공유**한다. 리소스 실물과 그 정보 파일(`edit/resources/<rid>.json`)은 **어느 버전의 `meta.live.resources`·`timeline.json` `edit`, 어느 스냅샷·편집 묶음이든 참조하는 한 지우면 안 된다.** 1.18 에도 리소스·편집 정리(삭제) 규칙은 정하지 않는다(지우지 않음).
+- 리소스 `path` 가 `versions/vNNN/<파일>`(옛 버전 영상을 소스로)인 경우, 그 옛 버전 영상도 위와 같이 참조되는 동안 지우면 안 된다. 옛 영상 버전 정리 기능은 이 규칙을 지켜야 한다(1.18 범위 밖).
+
+### 22.5 호환
+- **1.17 이하 앱**: `live` 를 모르고 `file` 이 없으니 `preview.mp4` 를 찾는다 → 없음 → 그 버전을 목록에 보이되 "영상 파일 없음"으로 표시한다(깨지지 않음, 코멘트·답글은 그대로). 재생·썸네일만 안 된다. 그래서 영상 없는 버전을 쓰는 것은 MINOR 변경으로 둔다(옛 리더가 안전하게 읽음, 재생만 못 함).
+- **1.17 이하 맥**: `get_frame` 등은 "preview.mp4 없음" 오류를 낸다. `render_timeline` 의 `export` 를 모르고 1.17 방식(새 영상 버전)으로 처리할 수 있다 — 1.18 앱은 `agent` 가 빈 요청을 쓰므로 맥 플러그인 업데이트(§18 최소 버전 배너)를 안내한다.
+- 영상이 있는 기존 버전·기존 방식(AI 가 영상을 만들어 게시) 프로젝트는 그대로다. 편집 모델 프로젝트에 영상 버전과 영상 없는 버전이 섞여 있어도 된다(리더는 버전마다 `live` 로 판단).
 - 편집 모델 프로젝트에서도 코멘트·답글·요청·게시 규칙(§1~§20)은 그대로다.

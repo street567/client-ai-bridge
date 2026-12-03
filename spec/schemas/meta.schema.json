@@ -3,4 +3,8 @@
     "duration": {"type":"number"}, "fps": {"type":"number"}, "width": {"type":"integer"}, "height": {"type":"integer"},
     "note": {"type":"string"}, "source": {"type":"string"}, "created": {"type":"string"}, "quality": {"type":"string","enum":["360p","540p","720p","1080p"]},
     "original": { "type": "object", "required": ["file", "bytes"],
-      "properties": { "file": {"type":"string"}, "bytes": {"type":"integer","minimum":0}, "width": {"type":"integer"}, "height": {"type":"integer"}, "fps": {"type":"number"}, "duration": {"type":"number"} }, "additionalProperties": true } }, "additionalProperties": true }
+      "properties": { "file": {"type":"string"}, "bytes": {"type":"integer","minimum":0}, "width": {"type":"integer"}, "height": {"type":"integer"}, "fps": {"type":"number"}, "duration": {"type":"number"} }, "additionalProperties": true },
+    "live": { "type": "object", "description": "1.18 (§22): 영상 없는 버전. 있으면 file·original 없이 timeline.json 의 edit 로 재생한다", "required": ["resources", "bytes"],
+      "properties": { "rev": {"type":"integer","minimum":0}, "snapshot": {"type":"string"}, "head": {"type":["string","null"]},
+        "resources": { "type": "array", "maxItems": 2000, "uniqueItems": true, "items": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"} },
+        "bytes": {"type":"integer","minimum":0} }, "additionalProperties": true } }, "additionalProperties": true }

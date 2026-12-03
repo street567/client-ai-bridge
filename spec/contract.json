@@ -1,5 +1,5 @@
 {
-  "version": "1.17.0",
+  "version": "1.18.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -27,6 +27,7 @@
     "editSnapshot": "schemas/edit-snapshot.schema.json",
     "editOp": "schemas/edit-op.schema.json",
     "editResource": "schemas/edit-resource.schema.json",
-    "renderer": "schemas/renderer.schema.json"
+    "renderer": "schemas/renderer.schema.json",
+    "export": "schemas/export.schema.json"
   }
 }

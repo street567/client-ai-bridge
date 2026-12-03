@@ -1,0 +1,20 @@
+{
+ "schema": 1,
+ "id": "5b0f3c1e-8d2a-4c47-9e1b-2f6a7d9c0e11",
+ "version": 8,
+ "file": "5b0f3c1e-8d2a-4c47-9e1b-2f6a7d9c0e11.mp4",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "duration": 30.0,
+ "codec": "h264",
+ "rev": 3,
+ "head": "44444444-4444-4444-8444-444444444444",
+ "renderer": "ffmpeg",
+ "machine": "Studio Mac",
+ "unsupported": [],
+ "requestId": "0c4e1a9b-7f3d-4b2e-8a6c-1d9e5f7a3b20",
+ "created": "2026-12-03T09:00:00.000Z",
+ "author": "daemon-render",
+ "via": "mac"
+}

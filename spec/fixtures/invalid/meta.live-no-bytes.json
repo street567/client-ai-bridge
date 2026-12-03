@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "version": 8,
+ "label": "v008",
+ "duration": 30.0,
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "note": "자막 색 바꿈",
+ "created": "2026-12-03T08:00:00.000Z",
+ "live": {
+  "rev": 3,
+  "resources": [
+   "r-drive01"
+  ]
+ }
+}
