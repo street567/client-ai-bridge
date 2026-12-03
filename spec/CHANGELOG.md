@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.16.0 — 컴퓨터 상태 · 실패 이유 · 클라우드 저장소 필수
+- §20 `<워크스페이스>/.clipment/status/<machine>.json`(맥만 씀, 고쳐 쓰는 파일): `heartbeatSec`·`autoRun`·`agentVersion`·`problems[]{code,message,fix?}`. 데몬이 시작 때·주기(기본 300초)마다 다시 씀. 앱 판정: 연결됨(heartbeatSec×3 이내) / 꺼져 있음 / 아직 연결 안 됨, 로그인 필요·설정 필요. 스키마 `status`.
+- §2 progress 선택 필드 `code`(failed 이유: §20 문제 code 또는 `timeout`·`job_error`).
+- §0·§7 클라우드 저장소 필수: 새 워크스페이스는 클라우드 폴더만(탈출구 `--allow-local`/`CLIPMENT_ALLOW_LOCAL=1`), 기존 로컬 워크스페이스는 경고만.
+
 ## 1.15.0 — 리소스(버전의 편집 구성)
 - §19 `versions/vNNN/timeline.json`(선택, 맥만 씀, 불변): `items[]{id,kind,name,start,end,sourceIn?,role?,note?}`. `name` 은 파일 이름만(경로 금지). 스키마 `timeline`, 잘못된 예시 `fixtures/invalid/timeline.full-path.json`.
 - §19 코멘트 선택 필드 `resource{id,name?,kind?}`(그 버전 timeline 항목을 짚음, 본문에는 넣지 않음).

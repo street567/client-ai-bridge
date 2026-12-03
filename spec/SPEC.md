@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.15.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.16.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -14,6 +14,7 @@ JSON 스키마는 `spec/schemas/`, 예시는 `spec/fixtures/`.
 - 맥: `~/Library/Mobile Documents/com~apple~CloudDocs/ClipReview/` (환경변수 `CLIPREV_ROOT` 로 바꿀 수 있음)
 - 아이폰: 첫 실행 때 파일 앱 폴더 선택기로 `iCloud Drive/ClipReview` 를 고르고 보안 범위 북마크로 저장.
   - 앱 전용 iCloud 컨테이너를 쓰지 않는다 → iCloud entitlement 불필요, 같은 방식으로 파일 앱에 붙는 구글 드라이브 폴더도 그대로 동작(2차).
+- **클라우드 저장소 필수 (1.16~)**: 원본·편집(새 버전) 영상과 워크스페이스는 반드시 클라우드 저장소 폴더(iCloud Drive · Google Drive · Dropbox · OneDrive 등)에 둔다. 폰과 컴퓨터가 같은 파일을 보는 유일한 통로이고, 컴퓨터가 꺼져 있어도 폰에서 이전 버전을 볼 수 있어야 하기 때문이다. 컴퓨터 로컬 폴더만 쓰는 방식은 지원하지 않는다(§7, §20).
 
 ## 1. 폴더 구조
 
@@ -41,6 +42,7 @@ ClipReview/
     script/script.json             # 선택 · 작업 대본 (§14, 고쳐 쓰는 예외)
     script/mine/<lineId>.m4a       # 선택 · 내 녹음 (§14, 앱이 씀)
     script/ai/<lineId>.m4a         # 선택 · AI 음성 (§14, 맥이 씀)
+    # (워크스페이스 루트) .clipment/status/<machine>.json  # 선택 · 컴퓨터 상태 (§20, 맥만 고쳐 씀)
     # (워크스페이스 루트) .clipment/proposals/<id>[.decision|.handled].json  # 선택 · 새 프로젝트 제안·결정·처리 (§17, 모두 불변)
 ```
 
@@ -102,6 +104,7 @@ ClipReview/
   "message": "3개 중 1번째 반영 중", "agent": "claude", "created": "..." }
 ```
 `state`: `received` | `working` | `done` | `failed`. 요청의 현재 상태 = 가장 최근 이벤트. 이벤트가 없으면 "대기".
+- 선택 `code` (1.16~, §20): `failed` 일 때 실패 이유의 짧은 이름 — §20 문제 code(`claude_missing`·`claude_login`·`codex_missing`·`ffmpeg_missing`·`cloud_not_cloud`·`cloud_offline`·`cloud_full`) 또는 `timeout`(시간 초과)·`job_error`(작업 중 오류). 이때 `message` 에는 사람이 읽는 이유와 해결 방법을 함께 적는다. 앱은 모르는 code 면 `message` 를 그대로 보여 준다.
 
 ## 3. 미리보기본 인코딩 (맥 publish)
 
@@ -143,6 +146,7 @@ ffmpeg: H.264 High, 긴 변 1280px(세로 영상이면 720×1280), 원본 fps �
 - 루트에서 `workspace.json` 과 `.` 으로 시작하는 항목은 프로젝트가 아니다. 프로젝트 = 루트 바로 아래의 slug 폴더 중 `project.json` 이 있는 것.
 - 앱: 워크스페이스 목록을 기기에 저장(보안 범위 북마크 여러 개 + 로컬 별칭·색). 추가/연결 해제(파일은 지우지 않음). 프로젝트 목록은 워크스페이스별로 묶어 보여 준다.
 - 맥: 설정 파일 `~/.config/cliprev/workspaces.json` = `{ "workspaces": [ { "name": "icloud", "path": "...", "allowAuthors": ["개미"]? } ] }`. 환경변수 `CLIPREV_ROOT` 가 있으면 그 하나만 쓴다(기존 호환). 둘 다 없으면 §0 기본 경로 하나.
+- **새 워크스페이스는 클라우드 폴더만 (1.16~, §0)**: 맥 `workspaces add` 는 클라우드 저장소 폴더(맥: `~/Library/Mobile Documents/…`(iCloud Drive), `~/Library/CloudStorage/…`(Google Drive·Dropbox·OneDrive 등))가 아니면 거부한다. 개발·시험용 탈출구(`--allow-local` 또는 환경변수 `CLIPMENT_ALLOW_LOCAL=1`)만 둔다. 이미 등록된 로컬 워크스페이스는 막지 않고 §20 상태에 `cloud_not_cloud` 경고로만 알린다.
 - 프로젝트 지정: `<워크스페이스이름>/<프로젝트>`. 프로젝트 이름이 모든 워크스페이스에서 유일하면 프로젝트 이름만으로도 된다. 요청 대기·채널 알림은 등록된 모든 워크스페이스를 함께 본다. 허용 목록은 워크스페이스별 `allowAuthors` 가 있으면 그것을, 없으면 `CLIPREV_ALLOW_AUTHORS` 를 쓴다.
 
 ## 8. 프로젝트 완료 잠금
@@ -405,3 +409,40 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
 - **코멘트가 짚은 요소**: `comments/<id>.json` 선택 필드 `resource: { "id": "bg-03", "name": "temples_clouds.mp4", "kind": "video" }` — 그 코멘트의 `version` 의 `timeline.json` 항목을 가리킨다. 본문(`text`)에는 넣지 않는다(사람의 말만). 앱은 칩으로 보여 주고, 맥은 `list_comments` 결과에 그대로 싣는다.
 - 앱은 그 버전에 `timeline.json` 이 있을 때만 "이 요소에 코멘트"를 쓸 수 있게 한다(구성 파일을 쓰는 맥은 `resource` 도 안다).
 - 1.14 이하 리더는 `timeline.json`·`resource` 를 모르고 무시한다.
+
+
+## 20. 컴퓨터 상태 (연결됨 · 꺼져 있음 · 로그인 필요)
+
+폰에서 "컴퓨터가 지금 요청을 처리할 수 있는지"와 "못 한다면 왜, 어떻게 고치는지"를 보여 준다.
+
+```
+<워크스페이스>/.clipment/status/<machine>.json   # 컴퓨터 상태 (맥만 씀, 고쳐 쓰는 파일)
+```
+
+```json
+{ "schema": 1, "machine": "Studio Mac", "updated": "2026-12-03T05:00:00.000Z",
+  "heartbeatSec": 300, "autoRun": "off", "agentVersion": "0.12.0",
+  "problems": [ { "code": "claude_login", "message": "Claude 로그인이 만료되었습니다", "fix": "컴퓨터에서 터미널을 열고 claude 를 실행해 다시 로그인하세요" } ] }
+```
+
+- `<machine>` 규칙은 §18 과 같다. 기기마다 파일이 하나라 충돌이 없다. 앱은 폴더의 모든 `*.json` 을 읽고 이름을 해석하지 않는다.
+- 맥 데몬이 **시작할 때와 `heartbeatSec`(기본 300초)마다** 등록된 모든 워크스페이스에 다시 쓴다. 내용이 같아도 `updated` 를 갱신하기 위해 다시 쓴다(원자적 tmp+rename, 쓰기 전 스키마 검증 — §18).
+- `autoRun`: 데몬 자동 처리 설정 `off` | `claude` | `codex`. `agentVersion`: 맥 플러그인 버전(§18 과 같은 값).
+- `problems[]`: `{ code, message, fix? }`. `message`·`fix` 는 사람이 읽는 한 줄이다. 문제가 없으면 빈 배열.
+  | code | 뜻 |
+  |---|---|
+  | `claude_missing` | Claude Code(`claude`)가 설치되지 않음 |
+  | `claude_login` | Claude 로그인이 안 되어 있거나 만료됨 |
+  | `codex_missing` | 자동 처리가 codex 인데 `codex` 가 없음 |
+  | `ffmpeg_missing` | ffmpeg 가 없음(새 버전을 만들 수 없음) |
+  | `cloud_not_cloud` | 워크스페이스가 클라우드 저장소 폴더가 아님(§0) — 경고 |
+  | `cloud_offline` | 클라우드 폴더에 접근·동기화할 수 없음 |
+  | `cloud_full` | 디스크 또는 클라우드 공간 부족 |
+  | `autorun_off` | 정보: 자동 처리가 꺼져 있음(채널 세션이 처리 중이면 문제 아님) |
+  모르는 `code` 는 `message` 를 그대로 보여 준다.
+- **앱 판정** (한 워크스페이스의 `status/` 전체 기준):
+  - `updated` 가 지금으로부터 `heartbeatSec × 3` 이내인 파일이 하나라도 있으면 **연결됨**. 그 파일들의 `problems` 에 `claude_login` 이 있으면 "로그인 필요", `claude_missing` 이 있으면 "설정 필요"로 보여 준다. `autorun_off` 만 있으면 그냥 연결됨이다.
+  - 파일은 있지만 전부 오래됐으면 **꺼져 있음**.
+  - 파일이 아예 없으면 **아직 연결 안 됨** → "컴퓨터 연결하기" 안내.
+- 맥 자동 처리(데몬 autoRun)는 실행 전에 같은 점검(claude 설치·로그인, ffmpeg, 클라우드)을 하고, 실패하면 AI 를 띄우지 않고 그 요청에 `failed` progress(`code` + 이유와 해결 방법)를 남긴다(§2). 작업 출력에서 로그인 만료를 알아채면 `code: "claude_login"` 으로 남긴다.
+- 1.15 이하 앱·맥은 `status/` 와 progress `code` 를 모르고 무시한다(숨김 폴더·모르는 필드). `minReaderMajor` 는 그대로 1.

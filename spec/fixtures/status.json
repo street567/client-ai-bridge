@@ -1,0 +1,3 @@
+{ "schema": 1, "machine": "Studio Mac", "updated": "2026-12-03T05:00:00.000Z", "heartbeatSec": 300, "autoRun": "off", "agentVersion": "0.12.0",
+  "problems": [ { "code": "claude_login", "message": "Claude 로그인이 만료되었습니다", "fix": "터미널에서 claude 를 실행해 다시 로그인하세요" },
+                { "code": "autorun_off", "message": "자동 처리가 꺼져 있습니다" } ] }

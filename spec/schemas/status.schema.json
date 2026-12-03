@@ -1,0 +1,17 @@
+{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": ".clipment/status/<machine>.json", "type": "object",
+  "required": ["schema", "machine", "updated", "heartbeatSec", "problems"],
+  "properties": {
+    "schema": {"type":"integer"},
+    "machine": {"type":"string","minLength":1,"maxLength":128},
+    "updated": {"type":"string","minLength":10},
+    "heartbeatSec": {"type":"integer","minimum":1},
+    "autoRun": {"type":"string","enum":["off","claude","codex"]},
+    "agentVersion": {"type":"string","pattern":"^\\d+\\.\\d+\\.\\d+$"},
+    "problems": {"type":"array","maxItems":32,"items": {
+      "type":"object","required":["code","message"],
+      "properties": {
+        "code": {"type":"string","pattern":"^[a-z0-9_]{1,40}$"},
+        "message": {"type":"string","minLength":1,"maxLength":500},
+        "fix": {"type":"string","maxLength":500}
+      }, "additionalProperties": true } }
+  }, "additionalProperties": true }
