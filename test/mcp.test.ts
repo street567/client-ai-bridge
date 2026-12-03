@@ -64,10 +64,17 @@ describe('mcp server', () => {
       expect(done).toMatchObject({ outcome: 'done', version: 1 })
       const again = text(await c.callTool({ name: 'timeline_render', arguments: { project: 'demo', request_id: rid } }))
       expect(again.outcome).toBe('skipped')
+      // 1.18 (§22): publish=true 는 영상 없는 버전, get_frame 은 그 버전에서 한 프레임 합성, export=true 는 내보내기
+      const live = text(await c.callTool({ name: 'timeline_render', arguments: { project: 'demo', publish: true } }))
+      expect(live).toMatchObject({ version: 2, live: true, reused: false, resources: ['r-src'] })
+      const fr: any = await c.callTool({ name: 'get_frame', arguments: { project: 'demo', version: 2, t: 0.5 } })
+      expect(fr.content[0].mimeType).toBe('image/jpeg')
+      const ex = text(await c.callTool({ name: 'timeline_render', arguments: { project: 'demo', export: true, version: 2 } }))
+      expect(ex.export).toMatchObject({ version: 2, codec: 'h264' })
     } finally {
       await c.close()
     }
-  }, 60000)
+  }, 180000)
 
   test('tools: e2e flow incl. frame, wait, reply, progress; type whitelist', async () => {
     const root = tempRoot()

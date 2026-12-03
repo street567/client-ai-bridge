@@ -2,20 +2,21 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { ValidationError, isId, requestsDir } from '../paths.ts'
-import { atomicWriteReplace, readJson } from '../fsutil.ts'
+import { ValidationError, isId, requestsDir, versionDir } from '../paths.ts'
+import { atomicWriteReplace, isPlaceholder, readJson } from '../fsutil.ts'
 import { assertValid } from '../validate.ts'
 import { readWorkspaceContract, CONTRACT_STAMP } from '../contract.ts'
 import { machineFileName, proposalMachine, logProjectActivity } from '../activity.ts'
 import { PLUGIN_VERSION } from '../version.ts'
 import { publishVersion } from '../media.ts'
-import { addProgress, listProgress } from '../store.ts'
+import { addProgress, getVersion, listProgress } from '../store.ts'
 import type { TimelineItem } from '../timeline.ts'
 import type { Quality, VersionMeta } from '../types.ts'
 import { loadEditState, listResources, resourceFile, type EditState, type Resource } from '../edit/store.ts'
 import { AUDIO_KINDS, type EditTimeline } from '../edit/model.ts'
 import { capabilityFields, FFMPEG_CAPS, renderTimelineFile, type RenderResult, type Unsupported } from './ffmpeg.ts'
 import { defaultTextRasterizer, type TextRasterizer } from './text.ts'
+import { exportVersion, missingResources, versionEdit, type ExportResult } from './live.ts'
 
 export interface RenderDeps { rasterizer?: TextRasterizer | null }
 
@@ -107,17 +108,24 @@ export async function claimRenderRequest(ref: string, requestId: string, agent: 
 }
 
 /**
- * render_timeline 요청 하나를 처리 (데몬·MCP 공용, AI 없이). 맡지 못하면 'skipped', head 가 아직 없으면 'not_ready'(맡지 않음).
+ * render_timeline 요청 하나를 처리 (데몬·MCP 공용, AI 없이). 맡지 못하면 'skipped', 아직 동기화 전이면 'not_ready'(맡지 않음).
+ * 1.18 export=true: 요청 version 의 고정된 타임라인을 내보내기(versions/vNNN/exports/, §22.3). 아니면 1.17 방식(head 렌더 → 새 영상 버전).
  */
 export async function handleRenderRequest(
-  r: { ref: string; id: string; head?: string | null; quality?: Quality; upload?: boolean },
+  r: { ref: string; id: string; head?: string | null; quality?: Quality; upload?: boolean; export?: boolean; version?: number },
   o: { agent: string; force?: boolean } & RenderDeps,
-): Promise<{ outcome: 'skipped' | 'not_ready' | 'done' | 'failed'; result?: PublishTimelineResult; error?: string }> {
-  if (r.head === undefined) {
-    // head 를 넘기지 않았으면 요청 파일의 값을 쓴다 (폰이 본 편집 상태)
+): Promise<{ outcome: 'skipped' | 'not_ready' | 'done' | 'failed'; result?: PublishTimelineResult; exported?: ExportResult; error?: string }> {
+  if (r.head === undefined || r.export === undefined || r.version === undefined) {
+    // 넘기지 않은 값은 요청 파일의 값을 쓴다 (폰이 본 편집 상태·내보낼 버전)
     const j = await readJson(join(requestsDir(r.ref), r.id + '.json'))
-    r = { ...r, head: isId(j?.head) ? j.head : null }
+    r = {
+      ...r,
+      head: r.head !== undefined ? r.head : isId(j?.head) ? j.head : null,
+      export: r.export ?? j?.export === true,
+      version: r.version ?? (Number.isInteger(j?.version) ? j.version : 0),
+    }
   }
+  if (r.export) return handleExportRequest(r as typeof r & { version: number }, o)
   const st = await loadEditState(r.ref, { head: r.head }).catch(() => null)
   if (st?.notReady) return { outcome: 'not_ready' }
   if (!(await claimRenderRequest(r.ref, r.id, o.agent))) return { outcome: 'skipped' }
@@ -125,14 +133,41 @@ export async function handleRenderRequest(
     if (!st) throw new ValidationError('편집 타임라인이 없는 프로젝트입니다 (edit/snapshots 없음)')
     await addProgress(r.ref, r.id, 'working', `타임라인 렌더 중 (rev ${st.rev}, 편집 ${st.applied.length}개)`, o.agent)
     const res = await renderAndPublish(r.ref, { head: r.head, quality: r.quality, upload: r.upload, force: o.force, rasterizer: o.rasterizer })
-    const un = res.unsupported.length ? ` · 지원 안 함 ${res.unsupported.length}건: ${res.unsupported.slice(0, 3).map(u => `${u.item ?? u.track ?? ''} ${u.field ?? u.effect ?? u.kind ?? ''} ${u.reason}`.trim()).join(' / ')}` : ''
-    await addProgress(r.ref, r.id, 'done', `v${res.meta.version} 게시${un}`.slice(0, 1000), o.agent)
+    await addProgress(r.ref, r.id, 'done', `v${res.meta.version} 게시${unsupportedNote(res.unsupported)}`.slice(0, 1000), o.agent)
     return { outcome: 'done', result: res }
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    const ffmpegMissing = /ENOENT|spawn .*ffmpeg|ffprobe 실패: $/.test(msg)
-    await addProgress(r.ref, r.id, 'failed', `타임라인 렌더 실패: ${msg.slice(0, 600)} — 해결: ${ffmpegMissing ? 'ffmpeg 를 설치하세요 (brew install ffmpeg)' : '편집 내용·리소스 파일을 확인한 뒤 다시 요청하세요'}`, o.agent, { code: ffmpegMissing ? 'ffmpeg_missing' : 'job_error' }).catch(() => {})
-    return { outcome: 'failed', error: msg }
+    return failRender(r.ref, r.id, o.agent, e, '타임라인 렌더')
   }
 }
 
+const unsupportedNote = (u: Unsupported[]) => u.length ? ` · 지원 안 함 ${u.length}건: ${u.slice(0, 3).map(x => `${x.item ?? x.track ?? ''} ${x.field ?? x.effect ?? x.kind ?? ''} ${x.reason}`.trim()).join(' / ')}` : ''
+
+async function failRender(ref: string, id: string, agent: string, e: unknown, what: string) {
+  const msg = e instanceof Error ? e.message : String(e)
+  const ffmpegMissing = /ENOENT|spawn .*ffmpeg|ffprobe 실패: $/.test(msg)
+  await addProgress(ref, id, 'failed', `${what} 실패: ${msg.slice(0, 600)} — 해결: ${ffmpegMissing ? 'ffmpeg 를 설치하세요 (brew install ffmpeg)' : '편집 내용·리소스 파일을 확인한 뒤 다시 요청하세요'}`, agent, { code: ffmpegMissing ? 'ffmpeg_missing' : 'job_error' }).catch(() => {})
+  return { outcome: 'failed' as const, error: msg }
+}
+
+/** 내보내기 요청 (§22.3): 버전 폴더·timeline.json·리소스 실물이 아직 동기화 전이면 맡지 않고 기다린다 */
+async function handleExportRequest(
+  r: { ref: string; id: string; quality?: Quality; upload?: boolean; version: number },
+  o: { agent: string; force?: boolean } & RenderDeps,
+): Promise<{ outcome: 'skipped' | 'not_ready' | 'done' | 'failed'; exported?: ExportResult; error?: string }> {
+  const meta = r.version >= 1 ? await getVersion(r.ref, r.version).catch(() => null) : null
+  const edit = meta ? await versionEdit(r.ref, r.version) : null
+  const tlFile = r.version >= 1 ? join(versionDir(r.ref, r.version), 'timeline.json') : ''
+  if (meta && !edit && tlFile && isPlaceholder(tlFile)) return { outcome: 'not_ready' }
+  if (edit && (await missingResources(r.ref, r.version)).length) return { outcome: 'not_ready' }
+  if (!(await claimRenderRequest(r.ref, r.id, o.agent))) return { outcome: 'skipped' }
+  try {
+    if (!meta) throw new ValidationError(`내보낼 버전 v${r.version} 이(가) 없습니다`)
+    if (!edit) throw new ValidationError(`v${r.version} 에는 고정된 타임라인(timeline.json 의 edit)이 없어 내보낼 수 없습니다`)
+    await addProgress(r.ref, r.id, 'working', `v${r.version} 내보내기 렌더 중${r.quality ? ` (${r.quality})` : ''}`, o.agent)
+    const ex = await exportVersion(r.ref, r.version, { quality: r.quality, upload: r.upload, requestId: r.id, force: o.force, rasterizer: o.rasterizer, author: o.agent })
+    await addProgress(r.ref, r.id, 'done', `v${r.version} 내보내기 완료 (${ex.info.width}x${ex.info.height}, ${(ex.info.bytes / 1e6).toFixed(1)}MB${r.upload ? ', 업로드용 지정' : ''})${unsupportedNote(ex.unsupported)}`.slice(0, 1000), o.agent)
+    return { outcome: 'done', exported: ex }
+  } catch (e) {
+    return failRender(r.ref, r.id, o.agent, e, '내보내기')
+  }
+}

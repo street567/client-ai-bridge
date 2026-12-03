@@ -205,7 +205,8 @@ export function applyOp(tl: EditTimeline, op: Op): OpOutcome {
       if (!f) return fail('not_found')
       const r = patch(f.item, op.set, op.unset, ['id'], ['id', 'kind', 'start', 'end'])
       if (r !== 'ok') return fail(r)
-      writes.push({ item: f.item.id, paths: [...(Array.isArray(op.unset) ? (op.unset as string[]) : []), ...Object.keys(isObj(op.set) ? op.set : {})] })
+      // overwrites 보고 순서 = 적용 순서: unset 배열 순서 → set 키 오름차순 (§21.4, 1.18 명시)
+      writes.push({ item: f.item.id, paths: [...(Array.isArray(op.unset) ? (op.unset as string[]) : []), ...Object.keys(isObj(op.set) ? op.set : {}).sort(cmp)] })
       break
     }
     case 'remove_item': {

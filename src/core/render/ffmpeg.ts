@@ -104,7 +104,13 @@ export function atempoChain(speed: number): string[] {
  */
 export function buildRenderPlan(
   tl: EditTimeline, media: Map<string, MediaInfo>, texts: Map<string, TextImage>,
-  o: { scale?: number; mode?: 'preview' | 'final'; textSupported?: boolean } = {},
+  o: {
+    scale?: number; mode?: 'preview' | 'final'; textSupported?: boolean
+    /** 한 프레임만 JPEG 로 (§22.2 영상 없는 버전의 프레임) — 소리 없음, 출력은 pipe:1 */
+    still?: boolean
+    /** 마지막 영상에 덧붙일 필터 (예: 영역 drawbox) */
+    postFilter?: string | null
+  } = {},
 ): RenderPlan {
   const k = o.scale ?? 1
   const W = even(tl.canvas.width * k), H = even(tl.canvas.height * k)
@@ -153,7 +159,9 @@ export function buildRenderPlan(
       const f: string[] = []
       if (it.kind === 'color') {
         sw = W; sh = H
-        src = `color=c=${ffColor(obj(it.style).color, '#FFFFFF')}:s=${W}x${H}:r=${F}:d=${f3(dur)}`
+        // 색 = style.color, 없으면 항목 color(옛 쓰기), 둘 다 없거나 해석 못 하면 검정 (§21.2, 1.18 명시 — 앱과 같음)
+        const st = obj(it.style)
+        src = `color=c=${ffColor(typeof st.color === 'string' ? st.color : (it as Record<string, unknown>).color, '#000000')}:s=${W}x${H}:r=${F}:d=${f3(dur)}`
         f.push('format=rgba') // 알파(반투명 색)를 잃지 않게 바로 rgba 로
       } else if (it.kind === 'text') {
         inIdx = addInput(['-loop', '1', '-framerate', String(F), '-t', f3(dur), '-i', txt!.path])
@@ -208,7 +216,7 @@ export function buildRenderPlan(
     }
 
     // ---- 소리 ----
-    const audible = vol > 0 && m?.hasAudio && (isAudioKind(it.kind) || it.kind === 'video' || it.kind === 'overlay')
+    const audible = !o.still && vol > 0 && m?.hasAudio && (isAudioKind(it.kind) || it.kind === 'video' || it.kind === 'overlay')
     if (audible) {
       if (inIdx < 0) inIdx = addInput(['-ss', f3(sIn), '-t', f3(dur * speed), '-i', m!.path])
       const a: string[] = ['asetpts=PTS-STARTPTS', ...atempoChain(speed), 'aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo', `volume=${round3(vol)}`]
@@ -219,13 +227,18 @@ export function buildRenderPlan(
       const ak = `a${audio.length}`
       chains.push(`[${inIdx}:a]${a.join(',')}[${ak}]`)
       audio.push(ak); didUse = true
-    } else if (isAudioKind(it.kind) && m && !m.hasAudio) {
+    } else if (!o.still && isAudioKind(it.kind) && m && !m.hasAudio) {
       unsupported.push({ item: it.id, field: 'src', reason: '리소스에 소리 트랙이 없음' })
     }
     if (didUse) used.push(it.id)
   }
 
-  chains.push(`[${cur}]trim=duration=${f3(D)},setpts=PTS-STARTPTS,format=yuv420p[vout]`)
+  chains.push(`[${cur}]trim=duration=${f3(D)},setpts=PTS-STARTPTS,format=yuv420p${o.postFilter ? `,${o.postFilter}` : ''}[vout]`)
+  if (o.still) {
+    const filter = chains.join(';\n')
+    const args = ['-y', '-v', 'error', ...inputs.flat(), '-filter_complex', filter, '-map', '[vout]', '-frames:v', '1', '-q:v', '3', '-f', 'image2pipe', '-vcodec', 'mjpeg']
+    return { args, filter, width: W, height: H, fps: F, duration: D, unsupported, used }
+  }
   if (audio.length === 0) chains.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${f3(D)}[aout]`)
   else if (audio.length === 1) chains.push(`[${audio[0]}]apad,atrim=duration=${f3(D)}[aout]`)
   else chains.push(`${audio.map(a => `[${a}]`).join('')}amix=inputs=${audio.length}:duration=longest:normalize=0,apad,atrim=duration=${f3(D)}[aout]`)
@@ -279,17 +292,10 @@ export function textSpecFor(it: EditItem, W: number, H: number) {
 
 export interface RenderResult { out: string; duration: number; width: number; height: number; unsupported: Unsupported[]; used: string[] }
 
-/**
- * 렌더 실행. resolve: 리소스 id → 실물 경로(없으면 null). rasterizer 가 없으면 글자 항목은 지원 안 함.
- * mode=preview 면 긴 변 960px 로 줄여 빠르게, final 이면 canvas 크기 그대로.
- */
-export async function renderTimelineFile(
-  tl: EditTimeline, out: string,
-  o: { resolve: (rid: string) => string | null; rasterizer: TextRasterizer | null; mode?: 'preview' | 'final'; probe?: (p: string) => Promise<MediaInfo> },
-): Promise<RenderResult> {
-  const mode = o.mode ?? 'final'
-  const scale = mode === 'preview' ? Math.min(1, 960 / Math.max(tl.canvas.width, tl.canvas.height)) : 1
-  const W = even(tl.canvas.width * scale), H = even(tl.canvas.height * scale)
+type RenderInputs = { resolve: (rid: string) => string | null; rasterizer: TextRasterizer | null; probe?: (p: string) => Promise<MediaInfo> }
+
+/** 리소스 실물 정보와 글자 PNG 준비 (렌더·프레임 공용). work 폴더에 PNG 를 만든다 */
+async function prepareInputs(tl: EditTimeline, W: number, H: number, work: string, o: RenderInputs) {
   const media = new Map<string, MediaInfo>()
   const probe = o.probe ?? probeMedia
   const failed: Unsupported[] = []
@@ -299,24 +305,97 @@ export async function renderTimelineFile(
     if (!p) continue
     try { media.set(it.src, await probe(p)) } catch (e) { failed.push({ item: it.id, field: 'src', reason: `리소스를 읽지 못함: ${(e as Error).message.slice(0, 200)}` }) }
   }
-  const work = await mkdtemp(join(tmpdir(), 'clipment-render-'))
-  try {
-    const texts = new Map<string, TextImage>()
-    if (o.rasterizer) {
-      for (const t of tl.tracks) for (const it of t.items) {
-        if (it.kind !== 'text' || it.hidden || t.hidden || !String(it.text ?? '').trim()) continue
-        const png = join(work, `text-${texts.size}.png`)
-        try { const sz = await o.rasterizer(textSpecFor(it, W, H), png); texts.set(it.id, { path: png, ...sz }) } catch (e) {
-          failed.push({ item: it.id, kind: 'text', reason: `글자 이미지 실패: ${(e as Error).message.slice(0, 200)}` })
-        }
+  const texts = new Map<string, TextImage>()
+  if (o.rasterizer) {
+    for (const t of tl.tracks) for (const it of t.items) {
+      if (it.kind !== 'text' || it.hidden || t.hidden || !String(it.text ?? '').trim()) continue
+      const png = join(work, `text-${texts.size}.png`)
+      try { const sz = await o.rasterizer(textSpecFor(it, W, H), png); texts.set(it.id, { path: png, ...sz }) } catch (e) {
+        failed.push({ item: it.id, kind: 'text', reason: `글자 이미지 실패: ${(e as Error).message.slice(0, 200)}` })
       }
     }
+  }
+  return { media, texts, failed }
+}
+
+/** 같은 항목의 같은 이유는 한 번만 */
+function dedupe(list: Unsupported[]): Unsupported[] {
+  const seen = new Set<string>()
+  return list.filter(u => { const key = JSON.stringify(u); if (seen.has(key)) return false; seen.add(key); return true })
+}
+
+/**
+ * 렌더 실행. resolve: 리소스 id → 실물 경로(없으면 null). rasterizer 가 없으면 글자 항목은 지원 안 함.
+ * mode=preview 면 긴 변 960px 로 줄여 빠르게, final 이면 canvas 크기 그대로. longEdge 를 주면 그 긴 변으로 줄인다(키우지 않음, 내보내기 화질 §22.3).
+ */
+export async function renderTimelineFile(
+  tl: EditTimeline, out: string,
+  o: RenderInputs & { mode?: 'preview' | 'final'; longEdge?: number },
+): Promise<RenderResult> {
+  const mode = o.mode ?? 'final'
+  const edge = o.longEdge ?? (mode === 'preview' ? 960 : 0)
+  const scale = edge > 0 ? Math.min(1, edge / Math.max(tl.canvas.width, tl.canvas.height)) : 1
+  const W = even(tl.canvas.width * scale), H = even(tl.canvas.height * scale)
+  const work = await mkdtemp(join(tmpdir(), 'clipment-render-'))
+  try {
+    const { media, texts, failed } = await prepareInputs(tl, W, H, work, o)
     const plan = buildRenderPlan(tl, media, texts, { scale, mode, textSupported: !!o.rasterizer })
     const r = await run(bin('ffmpeg'), [...plan.args, out])
     if (r.code !== 0) throw new Error(`ffmpeg 렌더 실패: ${r.err.slice(-1500)}`)
-    // 같은 항목의 같은 이유는 한 번만
-    const seen = new Set<string>()
-    const unsupported = [...failed, ...plan.unsupported].filter(u => { const key = JSON.stringify(u); if (seen.has(key)) return false; seen.add(key); return true })
-    return { out, duration: plan.duration, width: plan.width, height: plan.height, unsupported, used: plan.used }
+    return { out, duration: plan.duration, width: plan.width, height: plan.height, unsupported: dedupe([...failed, ...plan.unsupported]), used: plan.used }
+  } finally { await rm(work, { recursive: true, force: true }) }
+}
+
+/**
+ * t 초 한 프레임만 보는 작은 타임라인 (§22.2, 순수 함수). 그 시각에 보이는 화면 항목만 남기고 길이를 프레임 몇 개로 줄인다.
+ * 원본 위치(sourceIn)는 배속을 반영해 옮기고, 페이드는 그 시각의 불투명도로 바꾼다. 소리 항목은 뺀다.
+ */
+export function frameTimeline(tl: EditTimeline, t: number): { timeline: EditTimeline; at: number } {
+  const D = timelineDuration(tl)
+  const F = Math.min(120, Math.max(1, tl.canvas.fps))
+  const at = round3(Math.max(0, Math.min(t, D > 0 ? D - 1 / F : t)))
+  const win = round3(Math.max(2 / F, 0.05))
+  const tracks: EditTrack[] = tl.tracks.map(tr => {
+    const items: EditItem[] = []
+    if (!tr.hidden) for (const it of tr.items) {
+      if (it.hidden || isAudioKind(it.kind) || !(it.start <= at && at < it.end)) continue
+      const lt = at - it.start, dur = it.end - it.start
+      const c: EditItem = JSON.parse(JSON.stringify(it))
+      if (typeof it.src === 'string') {
+        const speed = effectiveSpeed(it)
+        c.sourceIn = round3(Math.max(0, num(it.sourceIn, 0)) + lt * speed)
+        c.speed = speed
+      }
+      delete c.sourceOut
+      const fi = Math.min(num(it.fadeIn, 0), dur), fo = Math.min(num(it.fadeOut, 0), dur)
+      let f = 1
+      if (fi > 0 && lt < fi) f = Math.min(f, lt / fi)
+      if (fo > 0 && lt > dur - fo) f = Math.min(f, (dur - lt) / fo)
+      delete c.fadeIn; delete c.fadeOut
+      if (f < 1) c.transform = { ...obj(it.transform), opacity: round3(Math.max(0, f) * Math.max(0, Math.min(1, num(obj(it.transform).opacity, 1)))) }
+      c.start = 0; c.end = win
+      items.push(c)
+    }
+    return { ...tr, items }
+  })
+  return { timeline: { ...tl, duration: win, tracks }, at }
+}
+
+/** 타임라인의 t 초 한 프레임을 JPEG 로 합성 (영상 없는 버전의 get_frame, §22.2). 전체 렌더 없이 그 시각만 */
+export async function renderTimelineFrame(
+  tl: EditTimeline, t: number,
+  o: RenderInputs & { postFilter?: (width: number, height: number) => string | null; longEdge?: number },
+): Promise<{ jpg: Buffer; at: number; width: number; height: number; unsupported: Unsupported[] }> {
+  const { timeline, at } = frameTimeline(tl, t)
+  const edge = o.longEdge ?? 0
+  const scale = edge > 0 ? Math.min(1, edge / Math.max(tl.canvas.width, tl.canvas.height)) : 1
+  const W = even(tl.canvas.width * scale), H = even(tl.canvas.height * scale)
+  const work = await mkdtemp(join(tmpdir(), 'clipment-frame-'))
+  try {
+    const { media, texts, failed } = await prepareInputs(timeline, W, H, work, o)
+    const plan = buildRenderPlan(timeline, media, texts, { scale, textSupported: !!o.rasterizer, still: true, postFilter: o.postFilter?.(W, H) ?? null })
+    const r = await run(bin('ffmpeg'), [...plan.args, 'pipe:1'])
+    if (r.code !== 0 || r.out.length === 0) throw new Error(`프레임 합성 실패: ${r.err.slice(-1500)}`)
+    return { jpg: r.out, at, width: W, height: H, unsupported: dedupe([...failed, ...plan.unsupported]) }
   } finally { await rm(work, { recursive: true, force: true }) }
 }

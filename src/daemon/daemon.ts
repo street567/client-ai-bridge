@@ -278,10 +278,10 @@ export class Daemon {
       if (r.agent && r.agent !== 'daemon') continue
       this.currentJob = { id: r.id, ref: r.ref, since: new Date(now).toISOString() }
       try {
-        const res = await handle({ ref: r.ref, id: r.id, head: r.head ?? null, quality: r.quality, upload: r.upload }, { agent: 'daemon-render' })
+        const res = await handle({ ref: r.ref, id: r.id, head: r.head ?? null, quality: r.quality, upload: r.upload, export: r.export === true, version: r.version }, { agent: 'daemon-render' })
         if (res.outcome === 'not_ready') {
           if (!this.renderWaiting.has(r.id, now)) { this.renderWaiting.add(r.id, now); this.log.log('info', '타임라인 렌더 대기 (편집 동기화 전)', { id: r.id, ref: r.ref }) }
-        } else this.log.log(res.outcome === 'failed' ? 'warn' : 'info', '타임라인 렌더', { id: r.id, ref: r.ref, outcome: res.outcome, version: res.result?.meta.version, unsupported: res.result?.unsupported.length, err: res.error })
+        } else this.log.log(res.outcome === 'failed' ? 'warn' : 'info', '타임라인 렌더', { id: r.id, ref: r.ref, outcome: res.outcome, version: res.result?.meta.version ?? res.exported?.info.version, export: r.export === true, unsupported: (res.result?.unsupported ?? res.exported?.unsupported)?.length, err: res.error })
         out.push({ id: r.id, outcome: res.outcome })
       } finally { this.currentJob = null }
     }

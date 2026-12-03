@@ -25,6 +25,21 @@ export interface VersionMeta {
   quality?: Quality
   /** 업로드용 원본 (SPEC §12). 없으면 미리보기만 있는 버전 */
   original?: VersionOriginal
+  /** 영상 없는 버전 (SPEC §22, 1.18). 있으면 preview.mp4 가 없고 timeline.json 의 edit 로 재생한다 (file 은 '') */
+  live?: LiveInfo
+  /** 현재 내보내기 결과 (SPEC §22.3). listVersions 가 채운다 */
+  export?: ExportInfo
+}
+
+/** meta.live (SPEC §22.1) */
+export interface LiveInfo { rev?: number; snapshot?: string; head?: string | null; resources: string[]; bytes: number }
+
+/** versions/vNNN/exports/<id>.json (SPEC §22.3) */
+export interface ExportInfo {
+  schema: number; id: string; version: number; file: string; bytes: number
+  width?: number; height?: number; fps?: number; duration?: number; codec?: string; quality?: Quality
+  rev?: number; head?: string | null; renderer?: string; machine?: string; unsupported?: { reason: string; item?: string; track?: string; field?: string; effect?: string; kind?: string }[]
+  requestId?: string; created: string; author?: string; authorName?: string; via?: string
 }
 
 export interface VersionOriginal { file: string; bytes: number; width?: number; height?: number; fps?: number; duration?: number }
@@ -80,6 +95,8 @@ export interface Request {
   targets?: string[]
   /** render_timeline 전용 (SPEC §21.7): 렌더할 편집 상태(편집 id, 없으면 현재 전체)·스냅샷 rev(참고)·작업용 화질·업로드용 지정 */
   head?: string | null; rev?: number; quality?: Quality; upload?: boolean
+  /** render_timeline 전용 (SPEC §22.3, 1.18): true 면 version 의 고정된 타임라인을 내보내기(versions/vNNN/exports/)로 렌더 */
+  export?: boolean
 }
 
 export interface ProgressEvent {

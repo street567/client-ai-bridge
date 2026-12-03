@@ -13,7 +13,7 @@ import { listJsonStems, listSubdirs, readJson, writeJsonNew } from './fsutil.ts'
 import {
   COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,
-  type LockEvent, type Project, type ProjectListing, type Reply, type Request, type RequestType, type RequestWithState, type VersionMeta, type VersionOriginal,
+  type LockEvent, type Project, type ProjectListing, type Reply, type Request, type RequestType, type RequestWithState, type VersionMeta, type VersionOriginal, type LiveInfo, type ExportInfo,
 } from './types.ts'
 
 const nowIso = () => new Date().toISOString()
@@ -91,12 +91,52 @@ export async function requireProject(slug: string): Promise<Project> {
 // ---------- 버전 ----------
 
 export function normalizeMeta(version: number, j: any): VersionMeta {
+  const live = normalizeLive(j.live)
   return {
-    schema: num(j.schema, 1), version, label: versionLabel(version), file: 'preview.mp4',
+    schema: num(j.schema, 1), version, label: versionLabel(version), file: live ? '' : 'preview.mp4',
     duration: num(j.duration), fps: num(j.fps), width: num(j.width), height: num(j.height),
     note: str(j.note), source: str(j.source), created: str(j.created),
-    ...(normalizeOriginal(j.original) ? { original: normalizeOriginal(j.original)! } : {}),
+    ...(!live && normalizeOriginal(j.original) ? { original: normalizeOriginal(j.original)! } : {}),
+    ...(live ? { live } : {}),
   }
+}
+
+const RID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+/** meta.live (SPEC §22.1): 객체면 영상 없는 버전. 이상한 리소스 id 는 뺀다 */
+function normalizeLive(o: any): LiveInfo | undefined {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return undefined
+  const r: LiveInfo = {
+    resources: Array.isArray(o.resources) ? [...new Set<string>(o.resources.filter((x: unknown) => typeof x === 'string' && RID.test(x)))] : [],
+    bytes: typeof o.bytes === 'number' && Number.isFinite(o.bytes) && o.bytes >= 0 ? o.bytes : 0,
+  }
+  if (Number.isInteger(o.rev) && o.rev >= 0) r.rev = o.rev
+  if (typeof o.snapshot === 'string') r.snapshot = o.snapshot
+  if (o.head === null || isId(o.head)) r.head = o.head
+  return r
+}
+
+export const exportsDir = (slug: string, version: number) => join(versionDir(slug, version), 'exports')
+const EXPORT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp4|mov)$/
+
+/** 버전의 내보내기 목록 (SPEC §22.3): 이름=id 이고 영상 파일이 이 컴퓨터에 보이는 것만, (created, id) 오름차순 */
+export async function listExports(slug: string, version: number): Promise<ExportInfo[]> {
+  const dir = exportsDir(slug, version)
+  const out: ExportInfo[] = []
+  for (const stem of await listJsonStems(dir)) {
+    if (!isId(stem)) continue
+    const j = await readJson(join(dir, stem + '.json'))
+    if (!j || j.id !== stem || typeof j.file !== 'string' || !Number.isInteger(j.bytes)) continue
+    const m = EXPORT_FILE.exec(j.file)
+    if (!m || m[1] !== stem || !existsSync(join(dir, j.file))) continue
+    out.push({ ...j, schema: num(j.schema, 1), version, created: str(j.created) } as ExportInfo)
+  }
+  return out.sort((a, b) => byCreated(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+/** 현재 내보내기 = (created, id) 가 가장 큰 것 (SPEC §22.3) */
+export async function currentExport(slug: string, version: number): Promise<ExportInfo | null> {
+  const all = await listExports(slug, version)
+  return all[all.length - 1] ?? null
 }
 
 /** meta.original: file·bytes 가 올바르지 않거나 버전 폴더 밖을 가리키면 원본 없음으로 본다 (SPEC §12) */
@@ -118,7 +158,10 @@ export async function listVersions(slug: string): Promise<VersionMeta[]> {
     const n = Number(m[1])
     if (!isVersionNum(n)) continue
     const j = await readJson(join(versionDir(slug, n), 'meta.json'))
-    if (j) out.push(normalizeMeta(n, j))
+    if (!j) continue
+    const meta = normalizeMeta(n, j)
+    const ex = await currentExport(slug, n)
+    out.push(ex ? { ...meta, export: ex } : meta)
   }
   return out.sort((a, b) => a.version - b.version)
 }
@@ -381,6 +424,7 @@ function normalizeRequest(id: string, j: any): Request | null {
     const q = parseQuality(j.quality)
     if (q) req.quality = q
     if (j.upload === true) req.upload = true
+    if (j.export === true) req.export = true
   }
   return req
 }

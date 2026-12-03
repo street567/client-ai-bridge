@@ -33,14 +33,14 @@ export async function readUploadDesignation(projectDir: string): Promise<UploadD
 
 export interface UploadChoice { version: number; designated: boolean; hasOriginal: boolean; meta: VersionMeta }
 
-/** 현재 업로드용 버전: ① 지정(실제 있는 버전) ② 원본 있는 최신 ③ 최신. 버전이 없으면 null. */
+/** 현재 업로드용 버전: ① 지정(실제 있는 버전) ② 원본(또는 내보내기, §22.3) 있는 최신 ③ 최신. 버전이 없으면 null. */
 export function resolveUploadVersion(versions: VersionMeta[], d: UploadDesignation | null): UploadChoice | null {
   const mk = (m: VersionMeta, designated: boolean): UploadChoice => ({ version: m.version, designated, hasOriginal: !!m.original, meta: m })
   const byNum = (a: VersionMeta, b: VersionMeta) => b.version - a.version
   const sorted = [...versions].sort(byNum)
   const picked = d && sorted.find(v => v.version === d.version)
   if (picked) return mk(picked, true)
-  const o = sorted.find(v => v.original)
+  const o = sorted.find(v => v.original || v.export)
   if (o) return mk(o, false)
   return sorted[0] ? mk(sorted[0], false) : null
 }

@@ -12,7 +12,7 @@ import {
   formatRegions, regionLegend, listComments, listProjects, listReplies, listRequests, listVersions, PROGRESS_STATES,
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
-  loadEditState, writeEdit, initTimeline, renderProjectTimeline, renderAndPublish, addResource, listResources, resourceFile, compactTimeline,
+  loadEditState, writeEdit, initTimeline, renderProjectTimeline, addResource, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
   type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
@@ -47,8 +47,10 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   timeline-apply <project> <ops.json> [--note N] [--canvas WxH@fps] [--force]
                                               편집 묶음 쓰기 (ops 배열 JSON 파일). 적용 못 하는 연산이 있으면 아무것도 쓰지 않음.
                                               타임라인이 없으면 --canvas 1080x1920@30 으로 시작
-  render <project> [--out f.mp4] [--final] [--publish] [--quality Q] [--upload] [--head ID] [--note N]
-                                              타임라인을 ffmpeg 로 렌더 (기본: 미리보기 파일만). --publish 면 최종 렌더 → 새 버전 게시
+  render <project> [--publish] [--export [--version N]] [--quality Q] [--upload] [--head ID] [--note N] [--out f.mp4] [--final]
+                                              --publish: 타임라인을 영상 없는 새 버전으로 고정 (SPEC §22, 인코딩 없음 — 폰이 실시간 재생)
+                                              --export: 버전(기본: 방금 게시한 것 또는 최신)의 고정 타임라인을 업로드용으로 렌더 → versions/vNNN/exports/
+                                              둘 다 없으면 확인용 파일 렌더 (기본 미리보기 화질, --final 은 canvas 크기)
   resources <project> [--json]                리소스 목록 (edit/resources)
   resource-add <project> <file> [--id ID] [--kind K] [--note N]   리소스 추가 (프로젝트 resources/ 로 복사, 길이·크기·해시 기록)
   timeline-compact <project>                  남은 편집이 많으면(50+) 10분 지난 것을 새 스냅샷으로 접기 (파일은 지우지 않음)
@@ -127,7 +129,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
     },
   })
 
@@ -228,6 +230,72 @@ async function main() {
       if (warn) console.error(warn)
       return json(meta)
     }
+    case 'timeline': {
+      const project = need(p[0], 'project')
+      const st = await loadEditState(project, { head: o.head })
+      if (!st) { if (o.json) return json({ exists: false }); console.log('편집 타임라인 없음 (기존 방식 프로젝트)'); return }
+      if (o.json) return json({ exists: true, snapshot: st.snapshot, rev: st.rev, head: st.head, notReady: st.notReady ?? false, duration: st.duration, timeline: st.timeline, skipped: st.skipped, overwrites: st.overwrites, invalidFiles: st.invalidFiles })
+      console.log(`rev ${st.rev} head ${st.head ?? '-'} · ${st.timeline.canvas.width}x${st.timeline.canvas.height}@${st.timeline.canvas.fps} · ${st.duration}s${st.notReady ? ' (head 동기화 전)' : ''}`)
+      for (const t of st.timeline.tracks) {
+        console.log(`[${t.id}]${t.kind ? ` ${t.kind}` : ''}${t.hidden ? ' (숨김)' : ''}${t.muted ? ' (음소거)' : ''}`)
+        for (const it of t.items) console.log(`  ${it.id} ${it.kind} ${it.start}–${it.end}s${it.src ? ` src=${it.src}` : ''}${it.kind === 'text' ? ` "${String(it.text ?? '').slice(0, 40)}"` : ''}${it.hidden ? ' (숨김)' : ''}`)
+      }
+      for (const k of st.skipped) console.log(`건너뜀: ${k.edit} #${k.index} ${k.op} (${k.reason})`)
+      for (const w of st.overwrites) console.log(`덮어씀: ${w.edit} ← ${w.previous} ${w.item}.${w.path}`)
+      return
+    }
+    case 'timeline-apply': {
+      const project = need(p[0], 'project')
+      let ops: unknown
+      try { ops = JSON.parse(readFileSync(need(p[1], 'ops.json'), 'utf8')) } catch (e) { throw new ValidationError(`ops 파일을 읽을 수 없습니다: ${(e as Error).message}`) }
+      if (!Array.isArray(ops)) ops = (ops as any)?.ops
+      if (!Array.isArray(ops) || !ops.length) throw new ValidationError('ops 는 연산 배열(또는 {ops:[…]})이어야 합니다')
+      if (!(await loadEditState(project))) {
+        const m = /^(\d+)x(\d+)@(\d+(?:\.\d+)?)$/.exec(o.canvas ?? '')
+        if (!m) throw new ValidationError('편집 타임라인이 없습니다 — --canvas 1080x1920@30 처럼 주면 새로 시작합니다')
+        await initTimeline(project, { width: Number(m[1]), height: Number(m[2]), fps: Number(m[3]) }, { force: o.force })
+      }
+      const r = await writeEdit(project, ops as Op[], { note: o.note, force: o.force })
+      return json({ edit: r.edit.id, rev: r.state.rev, head: r.state.head, duration: r.state.duration, overwrites: r.state.overwrites })
+    }
+    case 'render': {
+      const project = need(p[0], 'project')
+      const quality = o.quality ? assertQuality(o.quality) : undefined
+      if (o.publish || o.export) {
+        const out: Record<string, unknown> = {}
+        let target = intOpt(o.version, 'version')
+        if (o.publish) {
+          const r = await publishLiveVersion(project, { head: o.head, note: o.note, force: o.force })
+          Object.assign(out, { version: r.meta.version, live: true, reused: r.reused, rev: r.rev, head: r.head, resources: r.resources, bytes: r.bytes })
+          target ??= r.meta.version
+        }
+        if (o.export) {
+          target ??= await latestVersionNumber(project)
+          if (!target) throw new ValidationError('내보낼 버전이 없습니다')
+          const ex = await exportVersion(project, target, { quality, upload: o.upload, force: o.force })
+          Object.assign(out, { export: ex.info, path: ex.path, unsupported: ex.unsupported })
+        }
+        return json(out)
+      }
+      const file = o.out ?? `${project.replace(/[^A-Za-z0-9_-]/g, '_')}-render.mp4`
+      const r = await renderProjectTimeline(project, file, { head: o.head, mode: o.final ? 'final' : 'preview' })
+      return json({ out: r.out, duration: r.duration, width: r.width, height: r.height, unsupported: r.unsupported, rev: r.state.rev, head: r.state.head })
+    }
+    case 'resources': {
+      const project = need(p[0], 'project')
+      const rs = (await listResources(project)).map(r => ({ ...r, available: !!resourceFile(project, r) }))
+      if (o.json) return json(rs)
+      for (const r of rs) console.log(`${r.id}  ${r.kind}  ${r.path}${r.duration ? `  ${r.duration}s` : ''}${r.bytes ? `  ${(r.bytes / 1e6).toFixed(1)}MB` : ''}${r.available ? '' : '  (파일 없음/내려받는 중)'}`)
+      return
+    }
+    case 'resource-add': {
+      const r = await addResource(need(p[0], 'project'), need(p[1], 'file'), { id: o.id, kind: o.kind, note: o.note, force: o.force })
+      return json({ ...r, public: publicResource(r) })
+    }
+    case 'timeline-compact': {
+      const snap = await compactTimeline(need(p[0], 'project'), { force: o.force })
+      return json(snap ? { compacted: true, snapshot: snap.id, rev: snap.rev, folded: snap.folded?.length ?? 0 } : { compacted: false })
+    }
     case 'quality': {
       if (o.workspace) {
         const ws = o.workspace
@@ -274,7 +342,7 @@ async function main() {
       if (o.json) return json(info)
       if (!info) return void console.log('버전이 없습니다')
       const m = info.meta
-      const spec = info.hasOriginal ? `원본 ${m.original!.width ?? '?'}x${m.original!.height ?? '?'} ${(m.original!.bytes / 1e6).toFixed(1)}MB` : '미리보기 화질 (원본 없음)'
+      const spec = info.hasOriginal ? `원본 ${m.original!.width ?? '?'}x${m.original!.height ?? '?'} ${(m.original!.bytes / 1e6).toFixed(1)}MB` : m.export ? `내보내기 ${m.export.width ?? '?'}x${m.export.height ?? '?'} ${(m.export.bytes / 1e6).toFixed(1)}MB` : m.live ? '영상 없는 버전 (내보내기 필요)' : '미리보기 화질 (원본 없음)'
       console.log(`업로드용: ${m.label}  ${spec}  [${info.designated ? `지정: ${info.designation!.authorName ?? info.designation!.author}/${info.designation!.via}` : '기본 규칙'}]`)
       if (info.newer) console.log(`  ※ v${String(info.newer).padStart(3, '0')} 이(가) 더 최신입니다. 최종본이면: clipment upload-version ${project} ${info.newer}`)
       return
@@ -365,7 +433,7 @@ async function main() {
     case 'versions': {
       const vs = await listVersions(need(p[0], 'project'))
       if (o.json) return json(vs)
-      for (const v of vs) console.log(`${v.label}  ${v.width}x${v.height} ${v.fps}fps ${v.duration}s  ${v.original ? `[원본 ${(v.original.bytes / 1e6).toFixed(1)}MB] ` : ''}${v.note}`)
+      for (const v of vs) console.log(`${v.label}  ${v.width}x${v.height} ${v.fps}fps ${v.duration}s  ${v.live ? `[영상 없음·리소스 ${v.live.resources.length}개 ${(v.live.bytes / 1e6).toFixed(1)}MB] ` : ''}${v.original ? `[원본 ${(v.original.bytes / 1e6).toFixed(1)}MB] ` : ''}${v.export ? `[내보내기 ${(v.export.bytes / 1e6).toFixed(1)}MB] ` : ''}${v.note}`)
       return
     }
     case 'comments': {

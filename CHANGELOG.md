@@ -1,5 +1,14 @@
 # 변경 이력
 
+## Unreleased (0.14.0) — 영상 없는 버전 (계약 1.18, SPEC §22)
+- **편집 모델 프로젝트의 새 버전은 영상을 인코딩하지 않는다**: `timeline_render(publish=true)`·`clipment render --publish` 가 `versions/vNNN/meta.json`(`live{rev,snapshot,head,resources,bytes}`, `file`·`original` 없음) + `timeline.json`(`edit` + 옛 리더용 `items`) (+ `script.json`) 만 폴더째 게시한다. 폰이 리소스를 받아 실시간 합성 재생. 마지막 버전과 같은 타임라인이면 새 버전을 만들지 않음(`reused`). 기존 `publish_version`(AI 가 만든 영상) 은 그대로.
+- **프레임**: `get_frame`/`clipment frame` 이 영상 없는 버전이면 그 버전에 고정된 타임라인에서 그 시각 한 프레임만 ffmpeg 로 합성(`frameTimeline` — 보이는 화면 항목만, 배속 반영 sourceIn, 페이드는 불투명도로; `buildRenderPlan` still 모드, 영역 drawbox 포함). 전체 렌더 없음.
+- **내보내기**: `exportVersion` → `versions/vNNN/exports/<id>.mp4`(먼저) + `<id>.json`(나중, 스키마 `export`). `quality` 축소, `upload` 면 업로드용 지정. render_timeline 요청 `export: true` 를 데몬·MCP 가 AI 없이 처리(버전·timeline.json·리소스가 동기화 전이면 기다림). `export` 없는 요청은 1.17 방식 그대로. `timeline_render(export=true)`, `clipment render --export [--version N]`.
+- `listVersions` 에 `live`·현재 `export`, 업로드용 기본 규칙 ②에 내보내기 있는 버전 포함, `clipment versions`/`upload-version` 표시.
+- 계약 1.18 명시 사항 반영: overwrites 보고 순서(unset → set 키 오름차순), `color` 항목 색 = `style.color` → 항목 `color` → 검정(앱과 같음; 전엔 흰색이 기본이었음).
+- CLI: 도움말에만 있던 `timeline`·`timeline-apply`·`render`·`resources`·`resource-add`·`timeline-compact` 를 실제로 구현.
+- MCP 지침·apply-feedback 스킬·AGENTS.md: 새 버전 = 타임라인 고정(영상 없음), 확인은 get_frame, 렌더는 내보내기 요청 때만, 리소스는 참조되는 한 지우지 않음. 지원 계약 1.18, spec 동기화.
+
 ## Unreleased (0.13.0) — 편집 모델 (타임라인 = 편집의 단일 원본)
 - **계약 1.17 (SPEC §21) 지원**: `<프로젝트>/edit/snapshots/<id>.json`(불변 스냅샷) + `edit/ops/<id>.json`(불변 편집 묶음) + `edit/resources/<rid>.json`(불변 리소스 정보). 고쳐 쓰는 편집 파일이 없어 폰·맥이 동시에 고쳐도 iCloud 충돌 사본이 생기지 않는다. 지원 계약 1.17(`SUPPORTED`), spec 동기화.
 - `src/core/edit/model.ts`(순수): 사슬이 완전한 스냅샷 중 (rev, created, id) 최대 + 접히지 않은 편집을 (created, id) 순으로 적용. 연산 10종(add/update/remove/move_track, add/update/remove/move/split_item, set_timeline), update 는 점 경로 필드 패치(unset 먼저, set 은 키 오름차순), 적용 못 한 연산은 그 연산만 건너뛰고 `skipped`, 같은 필드를 모르고 덮어쓴 것은 `overwrites`, `head` 까지만 적용(동기화 전이면 notReady). 시험 벡터 `spec/conformance/edit-apply.json` 통과.

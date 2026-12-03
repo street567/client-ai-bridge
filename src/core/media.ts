@@ -220,8 +220,8 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
   }
 }
 
-/** 해당 버전 preview 의 t초 프레임을 JPEG 버퍼로 */
-export async function extractFrame(slug: string, version: number, t: number, opts: { regions?: Region[] } = {}): Promise<Buffer> {
+/** 해당 버전 preview 의 t초 프레임을 JPEG 버퍼로 (영상 버전 전용 — 버전 종류를 가리는 extractFrame 은 render/live.ts) */
+export async function extractPreviewFrame(slug: string, version: number, t: number, opts: { regions?: Region[] } = {}): Promise<Buffer> {
   const meta = await getVersion(slug, version)
   if (!meta) throw new ValidationError(`버전 ${version} 을(를) 찾을 수 없습니다`)
   const file = previewPath(slug, version)

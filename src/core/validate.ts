@@ -29,11 +29,12 @@ import editSnapshot from '../../spec/schemas/edit-snapshot.schema.json' with { t
 import editOp from '../../spec/schemas/edit-op.schema.json' with { type: 'json' }
 import editResource from '../../spec/schemas/edit-resource.schema.json' with { type: 'json' }
 import renderer from '../../spec/schemas/renderer.schema.json' with { type: 'json' }
+import exportInfo from '../../spec/schemas/export.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
-  editSnapshot, editOp, editResource, renderer,
+  editSnapshot, editOp, editResource, renderer, export: exportInfo,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -103,6 +104,7 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/\.clipment\/quality\.json$/.test(p)) return 'quality'
   if (/\/\.clipment\/upload\.json$/.test(p)) return 'upload'
   if (/\/\.clipment\/index\.json$/.test(p)) return 'rootIndex'
+  if (/\/versions\/v\d+\/exports\/[^/]+\.json$/.test(p)) return 'export'
   if (/\/versions\/v\d+\/meta\.json$/.test(p)) return 'meta'
   if (/\/versions\/v\d+\/timeline\.json$/.test(p)) return 'timeline'
   if (/\/script\/script\.json$/.test(p) || /\/versions\/v\d+\/script\.json$/.test(p)) return 'script'
