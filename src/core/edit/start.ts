@@ -8,8 +8,9 @@ import { ValidationError, versionDir, versionLabel } from '../paths.ts'
 import { isPlaceholder } from '../fsutil.ts'
 import { getVersion } from '../store.ts'
 import { versionEdit } from '../render/live.ts'
-import { addResource, initTimeline, latestVersionNumber, loadEditState, type EditState, type Prober } from './store.ts'
-import type { EditTimeline } from './model.ts'
+import { addResource, addResources, initTimeline, latestVersionNumber, listResources, loadEditState, type EditState, type Prober, type Resource } from './store.ts'
+import { round3 as r3, sortSources, type EditItem, type EditTimeline, type SourceOrder } from './model.ts'
+import type { CaptureReader } from './captured.ts'
 
 export interface StartFromVersionResult {
   state: EditState
@@ -58,4 +59,77 @@ export async function startTimelineFromVersion(ref: string, o: { version?: numbe
   }
   const state = await initTimeline(ref, canvas, { force: o.force, timeline: tl })
   return { state, existed: false, version: n, from: useOriginal ? 'original' : 'preview', resource: res.id }
+}
+
+// ---------- 기초 구조 (§21.6, 1.19): 원본들을 고른 순서로 영상 트랙 하나에 빈틈없이 이어 붙인 첫 스냅샷 — 폰 BaseStructure 와 같은 규칙 ----------
+
+/** 사진 한 장의 길이(초) */
+export const BASE_IMAGE_SECONDS = 3
+
+/** 이어 붙일 수 있는 원본: 영상·소리(길이를 아는 것)·사진. 글꼴·기타는 빠진다 */
+export const baseUsable = (r: Pick<Resource, 'kind' | 'duration'>) =>
+  ((r.kind === 'video' || r.kind === 'audio') && (r.duration ?? 0) > 0) || r.kind === 'image'
+
+/**
+ * 원본 → 기초 구조 타임라인 (순수). 영상·사진은 main 트랙에 순서대로(영상 = 전체 길이, 사진 = 3초),
+ * 소리만 있는 원본은 sound 트랙에 0초부터. 캔버스는 첫 영상·사진 크기(16~8192, 모르면 1080×1920), fps 는 첫 영상(1~240, 기본 30).
+ * 영상·사진이 없으면 null.
+ */
+export function baseTimeline(rs: readonly Resource[], order: SourceOrder): EditTimeline | null {
+  const list = sortSources(rs, order).filter(baseUsable)
+  const visual = list.filter(r => r.kind !== 'audio'), sound = list.filter(r => r.kind === 'audio')
+  const first = visual[0]
+  if (!first) return null
+  const lane = (xs: Resource[], prefix: string): EditItem[] => {
+    let t = 0
+    return xs.map((r, i) => {
+      const len = r.kind === 'image' ? BASE_IMAGE_SECONDS : r3(r.duration ?? BASE_IMAGE_SECONDS)
+      const it: EditItem = { id: `${prefix}-${i + 1}`, kind: r.kind, src: r.id, start: r3(t), end: r3(t + len), name: String(r.name ?? r.path.split('/').pop() ?? r.id).slice(0, 200) }
+      if (r.kind !== 'image') it.sourceIn = 0
+      if (r.kind !== 'audio') it.fit = 'contain'
+      t = r3(t + len)
+      return it
+    })
+  }
+  const fps = visual.find(r => r.kind === 'video')?.fps ?? first.fps ?? 30
+  const canvas = {
+    width: Math.min(8192, Math.max(16, Math.round(first.width ?? 1080))), height: Math.min(8192, Math.max(16, Math.round(first.height ?? 1920))),
+    fps: Math.min(240, Math.max(1, Math.round(fps))), background: '#000000',
+  }
+  const tracks: EditTimeline['tracks'] = [{ id: 'main', kind: 'video', name: 'Main', items: lane(visual, 'clip') }]
+  if (sound.length) tracks.push({ id: 'sound', kind: 'audio', name: 'Sound', items: lane(sound, 'sound') })
+  return { canvas, tracks }
+}
+
+export interface StartFromSourcesResult {
+  state: EditState
+  existed: boolean
+  order?: SourceOrder
+  /** 이번에 넣은 리소스 id (files 를 준 경우) */
+  added?: string[]
+  /** 기초 구조에 쓴 리소스 id (정렬된 순서) */
+  used?: string[]
+}
+
+/**
+ * 원본으로 기초 구조를 만든다 (타임라인이 없는 프로젝트만). files 를 주면 먼저 그 순서대로 리소스로 넣는다(created 엄격 증가).
+ * ids 를 주면 그 리소스만, 아니면 프로젝트의 모든 리소스 중 쓸 수 있는 것. 이미 타임라인이 있으면 아무것도 바꾸지 않는다.
+ */
+export async function startTimelineFromSources(ref: string, o: { order?: SourceOrder; files?: string[]; ids?: string[]; force?: boolean; probe?: Prober; capture?: CaptureReader } = {}): Promise<StartFromSourcesResult> {
+  const cur = await loadEditState(ref)
+  if (cur) return { state: cur, existed: true }
+  const order = o.order ?? 'captured'
+  const added = o.files?.length ? (await addResources(ref, o.files, { force: o.force, probe: o.probe, capture: o.capture })).map(r => r.id) : undefined
+  let rs = await listResources(ref)
+  if (o.ids?.length) {
+    const want = new Set(o.ids)
+    const missing = o.ids.filter(id => !rs.some(r => r.id === id))
+    if (missing.length) throw new ValidationError(`없는 리소스 id: ${missing.join(', ')}`)
+    rs = rs.filter(r => want.has(r.id))
+  }
+  const tl = baseTimeline(rs, order)
+  if (!tl) throw new ValidationError('이어 붙일 영상·사진 원본이 없습니다 — resource_add 로 원본을 먼저 넣으세요(영상·소리는 길이를 알아야 함)')
+  const state = await initTimeline(ref, tl.canvas, { force: o.force, timeline: tl })
+  const used = sortSources(rs, order).filter(baseUsable).map(r => r.id)
+  return { state, existed: false, order, ...(added ? { added } : {}), used }
 }

@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.19.0 — 원본 촬영 시각 · 기초 구조 순서
+- §21.6 리소스 선택 필드 `captured`(촬영 시각, ISO 8601, 원본 메타데이터 기준, 모르면 생략). 여러 원본을 한 번에 넣으면 고른 순서대로 `created` 가 엄격히 증가 → 넣은 순서 = (`created`, `id`).
+- §21.6 기초 구조: 타임라인 없는 프로젝트의 첫 스냅샷을 원본으로 만들 때 순서 `captured`(촬영 시간순, 없으면 created 대신, 시점 비교, 동률 id) 또는 `added`(넣은 순서). 영상 트랙 하나에 이어 붙임(사진 3초, 소리만 있는 원본은 소리 트랙). 시험 벡터 `conformance/source-order.json`.
+- 예시 `fixtures/valid/edit-resource.captured.json`, 잘못된 예시 `fixtures/invalid/edit-resource.captured-empty.json`. MINOR(옛 리더는 `captured` 를 무시).
+
 ## 1.18.0 — 영상 없는 버전 (타임라인으로 재생 · 인코딩은 내보내기 때만)
 - §22 편집 모델 프로젝트의 새 버전 = `versions/vNNN/meta.json`(+ `live{rev,snapshot,head,resources[],bytes}`, `file`·`original` 없음, width/height/fps = canvas) + `timeline.json`(`edit` 필수, 옛 리더용 `items`). 영상을 인코딩하지 않는다. 폰은 리소스 원본을 받아(진행률 = `live.bytes`) 그 버전에 고정된 `edit` 로 실시간 합성 재생, 코멘트 시각은 그 타임라인 기준. 파생 규칙 시험 벡터 `conformance/live-meta.json`.
 - §22.3 내보내기(업로드용 인코딩) 결과는 **그 버전 폴더 안** `versions/vNNN/exports/<id>.mp4` + `<id>.json`(불변, 영상 먼저·정보 나중, 현재 = (created,id) 최대). 스키마 `export`. 요청 `render_timeline` 에 선택 `export: true`(버전에 고정된 edit 를 렌더, `upload` 면 그 버전을 업로드용 지정). `export` 없는 형식은 1.17 호환용으로 유지.

@@ -1,19 +1,90 @@
-{ "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "edit/resources/<id>.json", "type": "object",
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "edit/resources/<id>.json",
+  "type": "object",
   "description": "리소스 하나 (SPEC §21, 1.17). 불변. 누구나 씀. 실물은 path(프로젝트 기준 상대 경로)에 — 클라우드에만. 서버로 보내는 공개 메타는 path·name 을 뺀 것.",
-  "required": ["schema", "id", "kind", "path", "created"],
+  "required": [
+    "schema",
+    "id",
+    "kind",
+    "path",
+    "created"
+  ],
   "properties": {
-    "schema": {"type":"integer"},
-    "id": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
-    "kind": {"type":"string","maxLength":16,"description":"video|audio|image|font|other (모르는 값 = other)"},
-    "path": {"type":"string","maxLength":500,"pattern":"^(?!.*(^|/)\\.\\.?(/|$))(?!.*\\\\)(resources/[^/].*|versions/v[0-9]{3}/[^/]+)$","description":"프로젝트 폴더 기준 상대 경로. resources/… 또는 versions/vNNN/<파일>"},
-    "name": {"type":"string","maxLength":200,"pattern":"^[^/\\\\]*$"},
-    "bytes": {"type":"integer","minimum":0},
-    "hash": {"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},
-    "duration": {"type":"number","minimum":0},
-    "width": {"type":"integer","minimum":1}, "height": {"type":"integer","minimum":1},
-    "fps": {"type":"number","minimum":0},
-    "hasVideo": {"type":"boolean"}, "hasAudio": {"type":"boolean"},
-    "created": {"type":"string","minLength":10},
-    "author": {"type":"string","maxLength":64}, "via": {"type":"string","maxLength":16},
-    "note": {"type":"string","maxLength":500}
-  }, "additionalProperties": true }
+    "schema": {
+      "type": "integer"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 16,
+      "description": "video|audio|image|font|other (모르는 값 = other)"
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(?!.*(^|/)\\.\\.?(/|$))(?!.*\\\\)(resources/[^/].*|versions/v[0-9]{3}/[^/]+)$",
+      "description": "프로젝트 폴더 기준 상대 경로. resources/… 또는 versions/vNNN/<파일>"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[^/\\\\]*$"
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "duration": {
+      "type": "number",
+      "minimum": 0
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fps": {
+      "type": "number",
+      "minimum": 0
+    },
+    "hasVideo": {
+      "type": "boolean"
+    },
+    "hasAudio": {
+      "type": "boolean"
+    },
+    "created": {
+      "type": "string",
+      "minLength": 10
+    },
+    "captured": {
+      "type": "string",
+      "minLength": 10,
+      "description": "1.19~ 선택: 촬영 시각(ISO 8601, 원본 메타데이터 기준). 모르면 생략."
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "via": {
+      "type": "string",
+      "maxLength": 16
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "additionalProperties": true
+}

@@ -12,6 +12,7 @@ import { assertUnlocked, listVersions } from '../store.ts'
 import { logProjectActivity, proposalMachine } from '../activity.ts'
 import { agentName } from '../wait.ts'
 import { probeMedia } from '../render/ffmpeg.ts'
+import { readCaptured, type CaptureReader } from './captured.ts'
 import { applyEdits, editOrder, materializeTimeline, timelineDuration, type EditCanvas, type EditFile, type EditTimeline, type Materialized, type Op, type Snapshot } from './model.ts'
 
 export const editDir = (ref: string) => safeJoin(projectDir(ref), 'edit')
@@ -160,7 +161,7 @@ export async function compactTimeline(ref: string, o: { minPending?: number; min
 export interface Resource {
   schema: number; id: string; kind: string; path: string; name?: string; bytes?: number; hash?: string
   duration?: number; width?: number; height?: number; fps?: number; hasVideo?: boolean; hasAudio?: boolean
-  created: string; author?: string; via?: string; note?: string; [k: string]: unknown
+  created: string; captured?: string; author?: string; via?: string; note?: string; [k: string]: unknown
 }
 export const RESOURCE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
@@ -220,7 +221,27 @@ export type Prober = (file: string) => Promise<MediaProbe>
  * 리소스 추가: 로컬 파일을 <프로젝트>/resources/ 로 복사(이미 프로젝트 안 resources/·versions/ 에 있으면 복사하지 않음)하고
  * edit/resources/<id>.json 을 쓴다. id 는 주지 않으면 "r-<무작위 8자>".
  */
-export async function addResource(ref: string, file: string, o: { id?: string; kind?: string; note?: string; force?: boolean; probe?: Prober } = {}): Promise<Resource> {
+export interface AddResourceOptions { id?: string; kind?: string; note?: string; force?: boolean; probe?: Prober; capture?: CaptureReader }
+
+/**
+ * 새 리소스의 created (§21.6 넣은 순서 = (created, id)): 지금, 단 이미 있는 리소스의 created 보다 반드시 1ms 뒤.
+ * 여러 개를 한 번에 넣으면 넣은 순서대로 엄격히 증가한다.
+ */
+export function nextResourceCreated(known: readonly Pick<Resource, 'created'>[], now = Date.now()): string {
+  let t = now
+  for (const r of known) { const pt = Date.parse(r.created); if (Number.isFinite(pt) && pt >= t) t = pt + 1 }
+  return new Date(t).toISOString()
+}
+
+/** 여러 파일을 주어진 순서대로 넣는다 (created 엄격 증가). 하나라도 실패하면 거기서 멈추고 오류 — 이미 넣은 것은 남는다 */
+export async function addResources(ref: string, files: string[], o: Omit<AddResourceOptions, 'id'> = {}): Promise<Resource[]> {
+  if (!files.length) throw new ValidationError('파일이 없습니다')
+  const out: Resource[] = []
+  for (const f of files) out.push(await addResource(ref, f, o))
+  return out
+}
+
+export async function addResource(ref: string, file: string, o: AddResourceOptions = {}): Promise<Resource> {
   await writable(ref, o.force)
   if (!existsSync(file) || !statSync(file).isFile()) throw new ValidationError(`파일 없음: ${file}`)
   if (isPlaceholder(file)) throw new ValidationError(`아직 내려받는 중입니다: ${file}`)
@@ -253,13 +274,15 @@ export async function addResource(ref: string, file: string, o: { id?: string; k
   const kind = o.kind ?? KIND_BY_EXT[ext] ?? 'other'
   let pr: MediaProbe | null = null
   if (kind !== 'font' && kind !== 'other') pr = await (o.probe ?? defaultProbe)(abs).catch(() => null)
+  // 촬영 시각: 원본 메타데이터에서만 (모르면 생략 — 파일 시각으로 지어내지 않음)
+  const captured = kind === 'video' || kind === 'audio' || kind === 'image' ? await (o.capture ?? readCaptured)(abs, kind).catch(() => undefined) : undefined
   const res: Resource = {
     schema: 1, id, kind, path: rel, name: basename(abs), bytes: statSync(abs).size, hash: await sha256(abs),
     ...(pr?.duration !== undefined ? { duration: Math.round(pr.duration * 1000) / 1000 } : {}),
     ...(pr?.width ? { width: pr.width } : {}), ...(pr?.height ? { height: pr.height } : {}),
     ...(pr?.fps ? { fps: Math.round(pr.fps * 100) / 100 } : {}),
     ...(pr ? { hasVideo: pr.hasVideo, hasAudio: pr.hasAudio } : {}),
-    created: new Date().toISOString(), author: agentName(), via: 'mac',
+    created: nextResourceCreated(await listResources(ref)), ...(captured ? { captured } : {}), author: agentName(), via: 'mac',
     ...(o.note ? { note: o.note.slice(0, 500) } : {}),
   }
   await writeJsonNew(metaPath, res)

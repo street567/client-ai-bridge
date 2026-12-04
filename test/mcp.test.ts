@@ -107,6 +107,16 @@ describe('mcp server', () => {
       expect(o.timeline.tracks[0].items[0]).toMatchObject({ id: 'clip-1', src: o.resource, start: 0, sourceIn: 0 })
       const g = text(await c.callTool({ name: 'timeline_get', arguments: { project: 'old' } }))
       expect(g.resources[0]).toMatchObject({ id: o.resource, available: true })
+      // 원본으로 기초 구조 (1.19): resource_add paths(넣은 순서) → timeline_init from_sources (기본 captured: 촬영 시간순)
+      await initProject('base')
+      const late = join(root, 'late.mp4'), early = join(root, 'early.mp4')
+      spawnSync('/opt/homebrew/bin/ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x284:rate=15:duration=1', '-metadata', 'creation_time=2026-11-30T10:00:00Z', '-pix_fmt', 'yuv420p', late])
+      spawnSync('/opt/homebrew/bin/ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x284:rate=15:duration=1', '-metadata', 'creation_time=2026-11-29T10:00:00Z', '-pix_fmt', 'yuv420p', early])
+      const added = text(await c.callTool({ name: 'resource_add', arguments: { project: 'base', paths: [late, early] } }))
+      expect(added.map((r: any) => r.captured)).toEqual(['2026-11-30T10:00:00.000Z', '2026-11-29T10:00:00.000Z'])
+      const b = text(await c.callTool({ name: 'timeline_init', arguments: { project: 'base', from_sources: true } }))
+      expect(b).toMatchObject({ existed: false, order: 'captured', used: [added[1].id, added[0].id] })
+      expect(b.timeline.tracks[0].items.map((x: any) => [x.src, x.start, x.end])).toEqual([[added[1].id, 0, 1], [added[0].id, 1, 2]])
     } finally {
       await c.close()
     }

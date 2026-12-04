@@ -1,5 +1,11 @@
 # 변경 이력
 
+## Unreleased (0.15.0) — 원본 촬영 시각·기초 구조 순서 (계약 1.19, SPEC §21.6)
+- **리소스 `captured`**: `resource_add`/`clipment resource-add` 가 원본 메타데이터에서 촬영 시각을 읽어 기록한다 — 영상·소리는 ffprobe 태그(`com.apple.quicktime.creationdate` → format `creation_time` → stream `creation_time`), 사진은 EXIF `DateTimeOriginal`(+`OffsetTimeOriginal`, 없으면 이 컴퓨터 시간대; exiftool 이 있으면 그것, 없으면 맥 ImageIO). 모르면 생략(파일 시각으로 지어내지 않음, 1971 년 전 값은 무시). `src/core/edit/captured.ts`.
+- **넣은 순서**: 새 리소스의 `created` 는 이미 있는 리소스보다 반드시 1ms 뒤. 여러 개를 한 번에(`resource_add` `paths`, CLI 파일 여러 개, `addResources`) 넣으면 그 순서대로 엄격히 증가.
+- **기초 구조**: `timeline_init(from_sources=true, order?, paths?, resource_ids?)` / `clipment timeline-init <project> --from-sources [<file>…] [--order captured|added] [--ids …]` — 원본들을 순서대로 main 트랙에 빈틈없이 이어 붙인 첫 스냅샷(영상 = 전체 길이, 사진 = 3초, 소리만 있는 원본은 sound 트랙 0초부터, 캔버스는 첫 영상·사진 기준 — 폰 BaseStructure 와 같은 규칙). 순서 `captured`(촬영 시간순, 기본; 없으면 created, 시점 비교, 동률 id) | `added`((created, id)). 순수 함수 `sortSources`(model.ts, `spec/conformance/source-order.json` 통과)·`baseTimeline`(start.ts).
+- 지침(MCP instructions·도구 설명·apply-feedback 스킬·AGENTS.md): 순서는 사람이 말한 것 > 프로젝트 지침 > 기본 captured. 지원 계약 1.19, spec 동기화(clip-review-zero ca37f43).
+
 ## Unreleased (0.14.1) — 폰 직접 편집 숨김: 사람은 코멘트만, 타임라인은 AI 가 시작
 - 앱이 편집 화면 입구를 기능 플래그 뒤로 숨겨(기본 꺼짐) 폰은 `edit/` 를 만들지 않는다. 모든 수정은 코멘트로 온다.
 - **MCP `timeline_init`** / CLI `timeline-init`: `canvas` 로 빈 타임라인 시작(새 프로젝트), `from_latest`(또는 `version`)로 기존 영상 버전에서 시작 — 폰 EditStart 와 같은 규칙(버전에 고정된 edit 가 있으면 이어받기, 아니면 그 버전 영상을 원본 우선·없으면 미리보기로 리소스 등록해 main 트랙 `clip-1` 하나). 이미 있으면 그대로(`existed`). 코어 `startTimelineFromVersion`(`src/core/edit/start.ts`).

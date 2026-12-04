@@ -100,7 +100,10 @@ description: 아이폰 Clipment 앱에서 남긴 영상 코멘트를 반영한�
   4. `timeline_render`(project, publish=true, note) — **영상 없는 버전**으로 게시(인코딩 없음). 영상 파일을 ffmpeg 로 만들어 `publish_version` 으로 올리지 않는다(작업 지침이 기존 방식을 명시했으면 그것을 따른다).
 - **기존 영상 버전 프로젝트**(버전이 있고 `edit/` 가 없음)는 기존 방식(편집 프로젝트에서 렌더 → `publish_version`) 그대로다. 짐작으로 타임라인으로 바꾸지 않는다.
 - 사람이 **"타임라인으로 바꿔"처럼 명시적으로** 요청하면 `timeline_init`(project, from_latest=true) — 폰의 예전 "편집 시작"과 같은 규칙: 최신 버전에 고정된 타임라인(timeline.json 의 edit)이 있으면 그대로 이어받고, 없으면 그 버전 영상(**원본 우선, 없으면 미리보기**)을 리소스로 등록해 main 트랙 `clip-1` 하나로 시작한다. 그다음부터는 아래 편집 모델 순서. (특정 버전에서 시작하려면 `version`.)
-- 이미 타임라인이 있으면 `timeline_init` 은 아무것도 바꾸지 않는다(`existed: true`). CLI: `clipment timeline-init <project> --canvas 1080x1920@30` / `--from-latest`.
+- **원본 여러 개로 시작(기초 구조, SPEC §21.6 · 계약 1.19)**: 새 프로젝트에서 소스 영상·사진을 이어 붙여 시작할 때는 위 1~3 대신 `resource_add`(project, paths=[…]) → `timeline_init`(project, from_sources=true, order) — 원본들을 main 트랙 하나에 빈틈없이 이어 붙인다(영상 = 전체 길이, 사진 = 3초, 소리만 있는 원본은 sound 트랙 0초부터, 캔버스는 첫 영상·사진 크기). 그다음 `timeline_apply` 로 컷·자막을 다듬는다. (`paths` 를 `timeline_init` 에 바로 줘도 되고, `resource_ids` 로 일부만 쓸 수 있다.)
+  - **순서**: ① 사람이 말한 순서("찍은 순서로" = captured, "넣은/고른 순서로" = added, 파일을 직접 나열했으면 그 순서로 paths 를 넣고 added) → ② 프로젝트 지침(`get_preferences`) → ③ 기본 `captured`(촬영 시간순, 촬영 시각을 모르는 원본은 넣은 시각으로, 같으면 id).
+  - 촬영 시각(`captured`)은 `resource_add` 가 원본 메타데이터(영상 creationdate/creation_time, 사진 EXIF)에서만 읽는다. 없으면 비어 있는 게 맞다 — 지어내거나 파일 시각으로 채우지 않는다.
+- 이미 타임라인이 있으면 `timeline_init` 은 아무것도 바꾸지 않는다(`existed: true`). CLI: `clipment timeline-init <project> --canvas 1080x1920@30` / `--from-latest` / `--from-sources [파일…] [--order captured|added]`.
 
 ## 편집 모델 프로젝트 (SPEC §21 — `edit/` 가 있는 프로젝트)
 

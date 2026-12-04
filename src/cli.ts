@@ -12,7 +12,7 @@ import {
   formatRegions, regionLegend, listComments, listProjects, listReplies, listRequests, listVersions, PROGRESS_STATES,
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
-  loadEditState, writeEdit, initTimeline, startTimelineFromVersion, renderProjectTimeline, addResource, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
+  loadEditState, writeEdit, initTimeline, startTimelineFromVersion, startTimelineFromSources, SOURCE_ORDERS, type SourceOrder, renderProjectTimeline, addResource, addResources, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
   type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
@@ -46,6 +46,9 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   timeline <project> [--head ID] [--json]     편집 타임라인 보기 (SPEC §21: edit/ 가 있는 프로젝트) — 트랙·항목·rev·head·건너뛴 연산
   timeline-init <project> (--canvas WxH@fps | --from-latest | --version N) [--force]
                                               편집 타임라인 시작: 새 프로젝트는 빈 캔버스, 기존 영상 버전은 사람이 요청했을 때만 그 버전(원본 우선)으로
+  timeline-init <project> --from-sources [<file>…] [--order captured|added] [--ids r-a,r-b] [--force]
+                                              원본으로 기초 구조 (SPEC §21.6): 파일을 주면 그 순서대로 먼저 리소스로 넣고, 원본들을 순서대로
+                                              main 트랙에 이어 붙임(영상 전체·사진 3초·소리만은 sound 트랙). 순서 기본 captured(촬영 시간순), added = 넣은 순서
   timeline-apply <project> <ops.json> [--note N] [--canvas WxH@fps] [--force]
                                               편집 묶음 쓰기 (ops 배열 JSON 파일). 적용 못 하는 연산이 있으면 아무것도 쓰지 않음.
                                               타임라인이 없으면 --canvas 1080x1920@30 으로 시작
@@ -54,7 +57,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
                                               --export: 버전(기본: 방금 게시한 것 또는 최신)의 고정 타임라인을 업로드용으로 렌더 → versions/vNNN/exports/
                                               둘 다 없으면 확인용 파일 렌더 (기본 미리보기 화질, --final 은 canvas 크기)
   resources <project> [--json]                리소스 목록 (edit/resources)
-  resource-add <project> <file> [--id ID] [--kind K] [--note N]   리소스 추가 (프로젝트 resources/ 로 복사, 길이·크기·해시 기록)
+  resource-add <project> <file>… [--id ID] [--kind K] [--note N]   리소스 추가 (프로젝트 resources/ 로 복사, 길이·크기·해시·촬영 시각 기록;
+                                              여러 파일이면 그 순서가 넣은 순서, --id 는 파일 하나일 때만)
   timeline-compact <project>                  남은 편집이 많으면(50+) 10분 지난 것을 새 스냅샷으로 접기 (파일은 지우지 않음)
   script <project> [--json]                   대본 보기 (SPEC §14: 줄·시각·음성 종류·AI 음성 상태 fresh/stale/missing)
   voice <project> [--all] [--force] [--json]  AI 음성 만들기: 없거나 오래된 줄만(--all 은 전부), script.json 에 aiTextHash 기록.
@@ -131,7 +135,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, 'from-latest': { type: 'boolean' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, 'from-latest': { type: 'boolean' }, 'from-sources': { type: 'boolean' }, order: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
     },
   })
 
@@ -248,6 +252,13 @@ async function main() {
     }
     case 'timeline-init': {
       const project = need(p[0], 'project')
+      if (o['from-sources'] || o.order !== undefined) {
+        if (o.canvas || o['from-latest'] || o.version !== undefined) throw new ValidationError('--from-sources 는 --canvas·--from-latest·--version 과 함께 쓸 수 없습니다')
+        if (o.order !== undefined && !(SOURCE_ORDERS as readonly string[]).includes(o.order)) throw new ValidationError(`--order 는 ${SOURCE_ORDERS.join('|')} 중 하나: ${o.order}`)
+        const ids = o.ids ? o.ids.split(',').map(x => x.trim()).filter(Boolean) : undefined
+        const r = await startTimelineFromSources(project, { order: o.order as SourceOrder | undefined, files: p.slice(1), ids, force: o.force })
+        return json({ existed: r.existed, order: r.order, used: r.used, added: r.added, rev: r.state.rev, head: r.state.head, duration: r.state.duration, timeline: r.state.timeline })
+      }
       if (o['from-latest'] || o.version !== undefined) {
         if (o.canvas) throw new ValidationError('--canvas 와 --from-latest/--version 은 함께 쓸 수 없습니다')
         const r = await startTimelineFromVersion(project, { version: intOpt(o.version, 'version'), force: o.force })
@@ -304,7 +315,13 @@ async function main() {
       return
     }
     case 'resource-add': {
-      const r = await addResource(need(p[0], 'project'), need(p[1], 'file'), { id: o.id, kind: o.kind, note: o.note, force: o.force })
+      const project = need(p[0], 'project'), files = p.slice(1)
+      need(files[0], 'file')
+      if (files.length > 1) {
+        if (o.id) throw new ValidationError('--id 는 파일 하나일 때만 쓸 수 있습니다')
+        return json((await addResources(project, files, { kind: o.kind, note: o.note, force: o.force })).map(r => ({ ...r, public: publicResource(r) })))
+      }
+      const r = await addResource(project, files[0]!, { id: o.id, kind: o.kind, note: o.note, force: o.force })
       return json({ ...r, public: publicResource(r) })
     }
     case 'timeline-compact': {

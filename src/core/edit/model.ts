@@ -371,3 +371,24 @@ export function materializeTimeline(snaps: Snapshot[], edits: EditFile[], o: { h
   const r = applyEdits(chosen.snapshot.timeline, pending, edits)
   return { snapshot: chosen.snapshot.id, rev: chosen.snapshot.rev, head: pending.length ? pending[pending.length - 1]!.id : null, ...r }
 }
+
+// ---------- 기초 구조 원본 순서 (§21.6, 1.19) — spec/conformance/source-order.json 과 같아야 함 ----------
+
+export type SourceOrder = 'captured' | 'added'
+export const SOURCE_ORDERS = ['captured', 'added'] as const
+export interface OrderableResource { id: string; created: string; captured?: string; [k: string]: unknown }
+
+/** 정렬 기준 시각(밀리초). captured 순이면 captured(없으면 created), added 순이면 created. 해석 못 하면 맨 뒤 */
+function orderTime(r: OrderableResource, order: SourceOrder): number {
+  const s = order === 'captured' ? (typeof r.captured === 'string' ? r.captured : r.created) : r.created
+  const t = Date.parse(s)
+  return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY
+}
+
+/** captured = 촬영 시점 오름차순(없으면 created 대신, 문자열이 아니라 시점 비교), 같으면 id. added = (created, id) */
+export function sortSources<T extends OrderableResource>(rs: readonly T[], order: SourceOrder): T[] {
+  return [...rs].sort((a, b) => {
+    const x = orderTime(a, order), y = orderTime(b, order)
+    return x !== y ? (x < y ? -1 : 1) : cmp(a.id, b.id)
+  })
+}

@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.18.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.19.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -543,10 +543,16 @@ versions/vNNN/timeline.json   # 선택 · 맥만 씀(게시할 때), 불변
 - 1.17 에서는 **아무 파일도 지우지 않는다**(편집·스냅샷 모두 남김). 정리 규칙은 이후 버전에서 정한다.
 
 ### 21.6 리소스
-- `edit/resources/<rid>.json`(불변): `{ schema, id, kind(video|audio|image|font|other), path, name?, bytes?, hash?("sha256:<hex>"), duration?, width?, height?, fps?, hasVideo?, hasAudio?, created, author?, via? }`.
+- `edit/resources/<rid>.json`(불변): `{ schema, id, kind(video|audio|image|font|other), path, name?, bytes?, hash?("sha256:<hex>"), duration?, width?, height?, fps?, hasVideo?, hasAudio?, created, captured?, author?, via? }`.
   - `path`: **프로젝트 폴더 기준 상대 경로**, `resources/…` 또는 `versions/vNNN/<파일>`(예전 결과물을 소스로). 절대 경로·`..`·`\` 금지. 실물은 사용자 클라우드에만 둔다. `width`·`height` 는 회전 적용 후 표시 크기.
   - id 는 바꾸지 않는다(실물을 옮기면 새 id 로 새 파일). 소스 교체는 항목의 `src` 를 바꾸는 편집이다. 같은 id 를 두 곳에서 동시에 만들지 않도록 id 는 짧은 무작위 값을 붙여 만든다(예: `r-k3f9x2`).
+  - `captured`(1.19~, 선택): 촬영 시각(ISO 8601). 원본 메타데이터에서 읽는다(사진 보관함 자산의 생성 시각 → 영상 QuickTime/common creationDate → 사진 EXIF DateTimeOriginal). 모르면 쓰지 않는다(지어내지 않음).
+  - **넣은 순서** = (`created`, `id`). 여러 원본을 한 번에 넣는 쪽은 사람이 고른 순서대로 `created` 가 엄격히 증가하게 쓴다(밀리초 단위).
   - **서버로 보낼 수 있는 공개 메타** = `path`·`name` 을 뺀 나머지(id·종류·길이·크기·해시).
+- **기초 구조**(1.19~): 타임라인이 아직 없는 프로젝트에서 원본들로 첫 스냅샷을 만들 때(폰 "기초 구조 만들기", 맥 `timeline_init` 원본 모드) 순서는 둘 중 하나로 고른다.
+  - `captured`(촬영 시간순): `captured` 오름차순(문자열이 아니라 시점으로 비교), 없는 원본은 `created` 를 대신 쓴다, 같으면 `id`.
+  - `added`(넣은 순서): (`created`, `id`).
+  - 고른 순서대로 영상 트랙 하나에 빈틈없이 이어 붙인다(영상 = 전체 길이, 사진 = 3초, 소리만 있는 원본은 소리 트랙에 0초부터 이어 붙임). 순서 규칙 시험 벡터 `conformance/source-order.json`.
 - 실물 파일이 아직 없거나 내려받는 중이면 렌더러는 그 항목을 "지원 안 함"(`reason: "리소스 없음"`)으로 보고하거나 기다린다.
 
 ### 21.7 렌더러 능력과 렌더 요청

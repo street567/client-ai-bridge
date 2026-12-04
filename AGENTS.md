@@ -39,6 +39,7 @@
 ## 타임라인 시작 (폰은 직접 편집하지 않음 — 수정은 모두 코멘트로)
 사람은 폰에서 영상을 직접 편집하지 않고 코멘트로만 수정을 요청합니다. 편집 타임라인(`edit/`)은 AI 가 시작합니다.
 - **새 프로젝트** = 아직 영상 버전이 없는 프로젝트(제안 승인 직후 포함), 또는 요청 message·작업 지침이 타임라인 방식을 지정한 프로젝트: 첫 편집부터 `cliprev timeline-init <project> --canvas 1080x1920@30`(MCP `timeline_init` canvas) → `cliprev resource-add <project> <소스>` → `cliprev timeline-apply <project> ops.json` → `cliprev render <project> --publish`(영상 없는 버전). 영상 파일을 `publish` 로 올리지 않습니다(지침이 기존 방식을 명시하면 그것을 따름).
+- **원본 여러 개로 시작(기초 구조, SPEC §21.6)**: `cliprev resource-add <project> <파일1> <파일2> …`(그 순서가 넣은 순서, 촬영 시각 `captured` 는 메타데이터에서만 자동 기록) → `cliprev timeline-init <project> --from-sources [--order captured|added]`(MCP `timeline_init` from_sources=true, order) — main 트랙에 빈틈없이 이어 붙임(영상 전체·사진 3초·소리만은 sound 트랙). 순서: 사람이 말한 순서 > 프로젝트 지침 > 기본 captured(촬영 시간순, 모르면 넣은 시각).
 - **기존 영상 버전 프로젝트**(`edit/` 없음)는 기존 방식 그대로. 사람이 "타임라인으로 바꿔"라고 명시했을 때만 `cliprev timeline-init <project> --from-latest`(MCP `timeline_init` from_latest=true): 최신 버전에 고정된 타임라인이 있으면 이어받고, 없으면 그 버전 영상(원본 우선, 없으면 미리보기)을 main 트랙 clip-1 하나로 시작합니다.
 
 ## 편집 모델 프로젝트 (SPEC §21, `edit/` 가 있는 프로젝트)
