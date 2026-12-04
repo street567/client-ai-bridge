@@ -108,7 +108,7 @@ description: 아이폰 Clipment 앱에서 남긴 영상 코멘트를 반영한�
 ## 편집 모델 프로젝트 (SPEC §21 — `edit/` 가 있는 프로젝트)
 
 요청의 `editModel` 이 true 이거나 `timeline_get` 의 `exists` 가 true 인 프로젝트는 **타임라인이 편집의 단일 원본**이다(예전 앱·개발용 빌드에서 사람이 폰으로 고친 내용이 있다면 그것도 같은 타임라인에 있다). 영상을 ffmpeg·코드로 직접 만들지 않는다.
-1. `timeline_get`(project) 로 canvas·트랙(아래→위)·항목(id·kind·src·start/end·sourceIn·speed·volume·fade·transform·text/style·effects)·리소스를 읽는다. 코멘트의 `resource.id` 는 항목 id 와 같다.
+1. `timeline_get`(project) 로 canvas·트랙(아래→위)·항목(id·kind·src·start/end·sourceIn·speed·volume·fade·transform·text/style·effects)·리소스를 읽는다. 코멘트의 `resource.id` 는 항목 id 와 같다. 항목에 없으면 사람이 앱에서 추가한 원본의 rid 다 — `resources_list` 로 찾는다(예: "이 영상 넣어줘").
 2. 코멘트마다 고칠 내용을 연산으로 만든다: 컷 = `split_item`+`remove_item` 또는 `update_item`(start/end/sourceIn), 위치·크기 = `update_item` set `transform.x/y/scale`, 자막 글자·색 = `update_item` set `text`·`style.color`, 소리 = `volume`·`fadeIn/fadeOut`, 소스 교체 = 새 리소스(`resource_add`) 후 `src` 변경, 새 글자 = `add_item`(kind text). 시각은 새 영상 기준 초, x/y 는 0~1 중심, style.size 는 화면 높이 대비.
 3. `timeline_apply`(project, ops, note) — 적용 못 하는 연산이 있으면 아무것도 쓰지 않고 오류가 나니 고쳐 다시 호출한다. 결과 `unsupported`(이 맥 렌더러가 지원 못 하는 것)를 기억해 둔다.
 4. `timeline_render`(project, publish=true, note) 로 게시하고 반환된 `version` 으로 done 답글(`fixedIn`)을 단다. **계약 1.18(§22): 새 버전은 영상 없는 버전이다** — 타임라인만 고정하고 영상을 인코딩하지 않으며, 폰이 리소스로 실시간 재생한다. 바뀐 곳 확인은 `get_frame`(version, t — 그 시각 한 프레임만 합성)으로 하고 전체 렌더는 하지 않는다. 영상 인코딩(`timeline_render` export=true → `versions/vNNN/exports/`)은 사람이 내보내기를 요청했을 때만 한다. 리소스 파일은 어느 버전이 참조하는 한 지우지 않는다.
