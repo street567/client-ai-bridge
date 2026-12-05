@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
-  listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
+  listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, macHandlesWorkspace, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
   handleRenderRequest, writeRendererCaps,
@@ -132,6 +132,7 @@ export class Daemon {
     for (const w of workspaces()) {
       if (!existsSync(w.path)) continue
       try { if ((await readWorkspaceContract(w.path)).readOnly) continue } catch { continue }
+      if (!(await macHandlesWorkspace(w.path))) continue // 라이트 워크스페이스(§24) 요청은 맥 일이 아님
       let projects: { id: string }[] = []
       try { projects = await listWorkspaceProjects(w) } catch { continue }
       for (const p of projects) {

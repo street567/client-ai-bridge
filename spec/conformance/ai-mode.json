@@ -1,0 +1,165 @@
+{
+ "description": "SPEC §24 처리 주체 (1.21). 입력 workspace.aiMode(없으면 null)·status(§20 .clipment/status/*.json 내용)·now → expected.processor: 앱이 이 워크스페이스의 새 AI 작업을 맡길 곳(mac = 요청 파일을 씀 · lite = 폰이 직접 처리, 요청 파일 안 씀), expected.macHandlesRequests: 맥이 이 워크스페이스의 requests/ 를 가져가는지(aiMode 가 lite 면 false — 옛 앱이 쓴 요청도).",
+ "cases": [
+  {
+   "name": "aiMode 없음 + 살아 있는 맥 → 맥",
+   "aiMode": null,
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:58:20.000Z",
+     "heartbeatSec": 300,
+     "problems": []
+    }
+   ],
+   "expected": {
+    "processor": "mac",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "aiMode 없음 + 상태 파일 없음 → 라이트",
+   "aiMode": null,
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [],
+   "expected": {
+    "processor": "lite",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 오래된 상태(heartbeatSec×3 넘음) → 라이트",
+   "aiMode": "auto",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:44:59.000Z",
+     "heartbeatSec": 300,
+     "problems": []
+    }
+   ],
+   "expected": {
+    "processor": "lite",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 경계(정확히 heartbeatSec×3) → 맥",
+   "aiMode": "auto",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:45:00.000Z",
+     "heartbeatSec": 300,
+     "problems": []
+    }
+   ],
+   "expected": {
+    "processor": "mac",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 살아 있지만 claude_login → 라이트",
+   "aiMode": "auto",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:59:50.000Z",
+     "heartbeatSec": 300,
+     "problems": [
+      {
+       "code": "claude_login",
+       "message": "claude_login"
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "processor": "lite",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 하나는 로그인 필요, 하나는 정상 → 맥",
+   "aiMode": "auto",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "A",
+     "updated": "2026-12-05T09:59:50.000Z",
+     "heartbeatSec": 300,
+     "problems": [
+      {
+       "code": "claude_missing",
+       "message": "claude_missing"
+      }
+     ]
+    },
+    {
+     "machine": "B",
+     "updated": "2026-12-05T09:59:40.000Z",
+     "heartbeatSec": 300,
+     "problems": [
+      {
+       "code": "autorun_off",
+       "message": "autorun_off"
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "processor": "mac",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "lite + 살아 있는 맥이 있어도 → 라이트, 맥은 요청을 처리하지 않음",
+   "aiMode": "lite",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:59:55.000Z",
+     "heartbeatSec": 300,
+     "problems": []
+    }
+   ],
+   "expected": {
+    "processor": "lite",
+    "macHandlesRequests": false
+   }
+  },
+  {
+   "name": "mac + 맥 없음 → 맥(요청을 쓰고 기다림)",
+   "aiMode": "mac",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [],
+   "expected": {
+    "processor": "mac",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "모르는 값은 auto",
+   "aiMode": "turbo",
+   "now": "2026-12-05T10:00:00.000Z",
+   "status": [
+    {
+     "machine": "Studio",
+     "updated": "2026-12-05T09:59:55.000Z",
+     "heartbeatSec": 300,
+     "problems": []
+    }
+   ],
+   "expected": {
+    "processor": "mac",
+    "macHandlesRequests": true
+   }
+  }
+ ]
+}

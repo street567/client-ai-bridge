@@ -1,4 +1,5 @@
 import { currentLock, listRequests, listWorkspaceProjects } from './store.ts'
+import { macHandlesWorkspace } from './aimode.ts'
 import { resolveProject, workspaces, type Workspace } from './paths.ts'
 import { newerContractMessage, readWorkspaceContract } from './contract.ts'
 import type { RequestWithState } from './types.ts'
@@ -60,10 +61,14 @@ export async function pendingRequests(
   for (const t of targets) counts.set(t.slug, (counts.get(t.slug) ?? 0) + 1)
   const multi = workspaces().length > 1
   const out: PendingRequest[] = []
+  const handled = new Map<string, boolean>()
   for (const { ws, slug } of targets) {
     const ref = `${ws.name}/${slug}`
     const wc = await readWorkspaceContract(ws.path)
     if (wc.readOnly) { onSkip(ws, newerContractMessage(wc.version)); continue }
+    // 라이트 워크스페이스(SPEC §24, aiMode=lite)의 요청은 맥이 가져가지 않는다 — 옛 앱이 써도
+    if (!handled.has(ws.path)) handled.set(ws.path, await macHandlesWorkspace(ws.path))
+    if (!handled.get(ws.path)) continue
     if (await currentLock(ref)) continue
     const allow = allowedAuthors(ws)
     for (const r of await listRequests(ref, { pendingOnly: true })) {

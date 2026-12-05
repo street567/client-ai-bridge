@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  allowedAuthors, currentLock, isAuthorAllowed, listComments, listReplies, listRequests, listWorkspaceProjects, pendingRequests, readWorkspaceContract, workspaces,
+  allowedAuthors, currentLock, isAuthorAllowed, listComments, listReplies, listRequests, listWorkspaceProjects, macHandlesWorkspace, pendingRequests, readWorkspaceContract, workspaces,
   type PendingRequest,
 } from '../core/index.ts'
 import { DEFAULT_CONFIG, type DaemonConfig } from './config.ts'
@@ -164,6 +164,7 @@ export async function findStaleComments(now: number, olderThanMs: number): Promi
     let projects: { id: string }[] = []
     try { projects = await listWorkspaceProjects(w) } catch { continue }
     try { if ((await readWorkspaceContract(w.path)).readOnly) continue } catch { continue }
+    if (!(await macHandlesWorkspace(w.path))) continue // 라이트 워크스페이스(§24): 폰이 처리하므로 미처리로 세지 않음
     const allow = allowedAuthors(w)
     for (const p of projects) {
       const ref = `${w.name}/${p.id}`

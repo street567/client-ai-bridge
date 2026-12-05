@@ -1,5 +1,10 @@
 # 변경 이력
 
+## Unreleased (0.17.0) — 라이트 모드 워크스페이스 (계약 1.21, SPEC §24)
+- **`workspace.json` `aiMode`**(auto|lite|mac, 없음·모르는 값 = auto) 읽기: `src/core/aimode.ts`(`parseAiMode`·`readWorkspaceAiMode`·`macHandlesWorkspace`·순수 `pickProcessor` — `spec/conformance/ai-mode.json` 통과, `LITE_AGENT` = "gemini-lite").
+- **lite 워크스페이스의 요청은 맥이 가져가지 않는다**(옛 앱이 써도): `pendingRequests` 에서 빼서 wait_for_requests·채널 알림·데몬 알림·autoRun·render_timeline·unclaimed 재알림이 모두 건너뜀, health 미처리 요청·stale 코멘트 집계 제외, 데몬 업데이트 한가함 판단 제외, CLI `requests`(빈 목록 + 안내)·`watch` 제외. 맥은 aiMode 를 바꾸지 않는다.
+- `clipment workspaces` 에 `처리: 자동|라이트|맥 전용` 표시, `list_workspaces`·`workspaceStatuses` 에 `aiMode`. 지원 계약 1.21, spec 동기화(clip-review-zero 929b09c).
+
 ## Unreleased (0.16.0) — 표준 타임라인 OpenTimelineIO 쌍둥이 (계약 1.20, SPEC §23)
 - **`src/core/edit/otio.ts`**(순수, 외부 라이브러리 없음): `toOtio`/`otioText`(편집 타임라인 → OTIO JSON Timeline.1·Stack.1·Track.1·Clip.2·Gap.1·ExternalReference.1/MissingReference.1·LinearTimeWarp.1·Marker.2, RationalTime = canvas.fps 정수 프레임) · `fromOtio`(되읽기: metadata.clipment 로 원래 타임라인 그대로, 다른 편집기에서 추가한 클립은 위치·구간·배속으로 항목). 화면 항목 → Video, 소리 항목 → Audio, 겹침은 레인(위아래 순서 보존), video 원본 소리는 "· sound" Audio 사본, 글자·단색은 metadata 를 품은 Gap, 숨김·음소거 → enabled false, 코멘트 → Marker(tag 색). `spec/conformance/otio.json` 통과, 왕복(타임라인→otio→타임라인, otio→타임라인→otio 같은 바이트).
 - **쌍둥이 파일 쓰기**: 영상 없는 버전 게시(`publishLiveVersion`)와 1.17 타임라인 렌더 게시(`renderAndPublish` → `publishVersion` `timelineOtio`)가 같은 stage 에서 `versions/vNNN/timeline.otio` 를 함께 공개(버전에 고정된 edit 그대로, 마커 없음). 스냅샷을 쓰면(`initTimeline`·`compactTimeline`) `edit/snapshots/<id>.otio` 도(선택 파일 — 실패해도 스냅샷은 그대로). 제목 = project.json title, target_url = 리소스 상대 path. 쓰기 전 스키마 `otio` 검증(`kindForPath`).

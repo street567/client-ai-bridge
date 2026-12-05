@@ -13,6 +13,7 @@ import {
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
   loadEditState, writeEdit, initTimeline, startTimelineFromVersion, startTimelineFromSources, SOURCE_ORDERS, type SourceOrder, renderProjectTimeline, addResource, addResources, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
+  macHandlesWorkspace, AI_MODE_LABEL,
   type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
@@ -162,7 +163,7 @@ async function main() {
       if (o.json) return json(ws)
       for (const r of await rootStatuses())
         console.log(`[루트] ${r.path}\t${r.reachable ? '접근 가능' : '접근 불가'}\t${r.indexUpdated ? `인덱스 ${r.indexUpdated}, 워크스페이스 ${r.workspaces}개` : '인덱스 없음'}`)
-      for (const w of ws) console.log(`${w.name}\t${w.path}\t${w.reachable ? '접근 가능' : '접근 불가'}\t프로젝트 ${w.projects}개${w.allowAuthors ? `\t허용: ${w.allowAuthors.join(',')}` : ''}`)
+      for (const w of ws) console.log(`${w.name}\t${w.path}\t${w.reachable ? '접근 가능' : '접근 불가'}\t프로젝트 ${w.projects}개\t처리: ${AI_MODE_LABEL[w.aiMode]}${w.allowAuthors ? `\t허용: ${w.allowAuthors.join(',')}` : ''}`)
       return
     }
     case 'index': {
@@ -526,6 +527,10 @@ async function main() {
         console.error(newerContractMessage(wc.version))
         return o.json ? json([]) : undefined
       }
+      if (!(await macHandlesWorkspace(rw.path))) {
+        if (!o.json) console.error(`라이트 워크스페이스(aiMode=lite)라 맥은 요청을 가져오지 않습니다 — 폰이 처리합니다: ${rw.name}`)
+        return o.json ? json([]) : undefined
+      }
       const allow = allowedAuthors(rw)
       const locked = !!(await currentLock(project))
       const rs = locked ? [] : (await listRequests(project, { pendingOnly: o.pending })).filter(r => isAuthorAllowed(r, allow))
@@ -771,6 +776,7 @@ async function watch(project: string | undefined, includeExisting: boolean) {
         if (!warnedWs.has(workspace)) { warnedWs.add(workspace); console.error(`[${workspace}] ${newerContractMessage(wc.version)}`) }
         continue
       }
+      if (wsObj && !(await macHandlesWorkspace(wsObj.path))) continue // 라이트 워크스페이스(§24)
       const allow = allowedAuthors(wsObj)
       for (const r of await listRequests(ref)) if (isAuthorAllowed(r, allow)) emit({ kind: 'request', workspace, project: ref, ...r }, 'q:' + ref + r.id)
     }

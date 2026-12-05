@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.21.0 — 라이트 모드 · 처리 주체 (워크스페이스 aiMode)
+- §24 `workspace.json` 선택 필드 `aiMode`: `auto`(기본 — 살아 있는 컴퓨터(§20 heartbeat×3 이내, claude_login·claude_missing 없음)가 있으면 맥, 아니면 라이트) | `lite`(항상 폰 라이트, 맥은 그 워크스페이스 요청을 가져가지 않음 — 대기·알림·재알림·자동 처리·미처리 집계 제외, 옛 앱이 쓴 요청도) | `mac`(항상 맥, 없으면 기다림). previewQuality 와 같은 고쳐 쓰는 필드(다른 필드 보존·원자적·마지막이 이김·해제 = 삭제). 앱이 처리 주체를 정하고 라이트면 requests/ 를 쓰지 않는다.
+- 라이트 결과: §21 편집·§22 영상 없는 버전·§15 답글, 작성자 `author: "gemini-lite"`·`authorName: "Gemini Lite"`·`via: "app"`, 활동 기록은 폰 기기 파일(`agent: "gemini-lite"`) — §18 활동 기록을 폰도 쓴다.
+- 스키마 `workspace.aiMode`, 예시 `fixtures/valid/workspace.ai-mode-lite.json`, 잘못된 예시 `fixtures/invalid/workspace.ai-mode-bad.json`, 시험 벡터 `conformance/ai-mode.json`. MINOR.
+
 ## 1.20.0 — 표준 타임라인 (OpenTimelineIO 쌍둥이 파일)
 - §23 편집 타임라인을 업계 표준 OTIO JSON 으로도 둔다: `versions/vNNN/timeline.otio`(timeline.json 에 edit 가 있는 버전을 게시할 때 같은 stage 에서 함께, 불변) + 선택 `edit/snapshots/<id>.otio`(스냅샷 .json 뒤에, 불변). 편집 원본은 그대로 §21(스냅샷·편집 묶음) — .otio 는 파생 기록, 다빈치 리졸브 직접 가져오기·FCPXML/프리미어는 OTIO 변환 경로.
 - 결정적 변환 규칙: RationalTime(rate = canvas.fps, 없으면 30, 정수 프레임 floor(초×fps+0.5)), 화면 항목 → Video 트랙·소리 항목 → Audio 트랙, 겹치는 항목은 레인(위아래 순서 보존), video 항목 원본 소리는 "· sound" Audio 사본, src → Clip.2 + ExternalReference.1(target_url = 리소스 상대 path)/MissingReference.1, 빈 구간·글자·단색 → Gap.1, 배속 → LinearTimeWarp.1, 숨김·음소거 → enabled false, 코멘트 → Marker.2(tag 색; 게시 파일에는 넣지 않음). OTIO 에 없는 것은 metadata.clipment.item 에 항목 전체 보존(왕복 동일). Transition.1 은 쓰지 않음.

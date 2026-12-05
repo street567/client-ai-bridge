@@ -76,7 +76,7 @@ const project = z.string().describe('프로젝트 지정: "<워크스페이스>/
 const force = z.boolean().optional().describe('잠긴(완료) 프로젝트에도 강제 쓰기. 사람이 명시적으로 요청했을 때만 true')
 const status = z.enum(COMMENT_STATUSES)
 
-mcp.registerTool('list_workspaces', { description: '등록된 워크스페이스(이름·경로·접근 가능 여부·프로젝트 수·허용 작성자)' },
+mcp.registerTool('list_workspaces', { description: '등록된 워크스페이스(이름·경로·접근 가능 여부·프로젝트 수·허용 작성자·aiMode — SPEC §24: lite 면 폰이 처리하고 맥은 그 요청을 받지 않음)' },
   safe(async () => ok(await workspaceStatuses())))
 
 mcp.registerTool('index_root', {

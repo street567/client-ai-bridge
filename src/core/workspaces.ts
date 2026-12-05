@@ -10,8 +10,9 @@ import { listWorkspaceProjects } from './store.ts'
 import { CONTRACT_STAMP } from './contract.ts'
 import { assertValidFile } from './validate.ts'
 import { isCloudPath } from './platform.ts'
+import { readWorkspaceAiMode, type AiMode } from './aimode.ts'
 
-export interface WorkspaceStatus extends Workspace { reachable: boolean; projects: number }
+export interface WorkspaceStatus extends Workspace { reachable: boolean; projects: number; aiMode: AiMode }
 
 /** workspace.json 이 없으면 만든다 (있으면 절대 고치지 않음, SPEC §7) */
 export async function ensureWorkspaceJson(path: string, name?: string): Promise<boolean> {
@@ -27,7 +28,7 @@ export async function workspaceStatuses(): Promise<WorkspaceStatus[]> {
   for (const w of workspaces()) {
     const reachable = existsSync(w.path)
     const ps = reachable ? await listWorkspaceProjects(w) : []
-    out.push({ ...w, reachable, projects: ps.length })
+    out.push({ ...w, reachable, projects: ps.length, aiMode: reachable ? await readWorkspaceAiMode(w.path) : 'auto' })
   }
   return out
 }
