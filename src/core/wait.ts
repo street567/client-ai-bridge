@@ -1,10 +1,10 @@
 import { currentLock, listRequests, listWorkspaceProjects } from './store.ts'
-import { macHandlesWorkspace } from './aimode.ts'
+import { projectAiMode, type ResolvedAiMode } from './aimode.ts'
 import { resolveProject, workspaces, type Workspace } from './paths.ts'
 import { newerContractMessage, readWorkspaceContract } from './contract.ts'
 import type { RequestWithState } from './types.ts'
 
-export type PendingRequest = RequestWithState & { project: string; workspace: string; ref: string }
+export type PendingRequest = RequestWithState & { project: string; workspace: string; ref: string; aiMode?: Omit<ResolvedAiMode, 'macHandlesRequests'> }
 
 export function agentName(): string {
   return process.env.CLIPREV_AGENT?.trim() || 'claude'
@@ -61,21 +61,18 @@ export async function pendingRequests(
   for (const t of targets) counts.set(t.slug, (counts.get(t.slug) ?? 0) + 1)
   const multi = workspaces().length > 1
   const out: PendingRequest[] = []
-  const handled = new Map<string, boolean>()
   for (const { ws, slug } of targets) {
     const ref = `${ws.name}/${slug}`
     const wc = await readWorkspaceContract(ws.path)
     if (wc.readOnly) { onSkip(ws, newerContractMessage(wc.version)); continue }
-    // 라이트 워크스페이스(SPEC §24, aiMode=lite)의 요청은 맥이 가져가지 않는다 — 옛 앱이 써도
-    if (!handled.has(ws.path)) handled.set(ws.path, await macHandlesWorkspace(ws.path))
-    if (!handled.get(ws.path)) continue
     if (await currentLock(ref)) continue
     const allow = allowedAuthors(ws)
-    for (const r of await listRequests(ref, { pendingOnly: true })) {
-      if (agent && r.agent && r.agent !== agent) continue
-      if (!isAuthorAllowed(r, allow)) continue
-      out.push({ ...r, workspace: ws.name, ref, project: multi && (counts.get(slug) ?? 0) > 1 ? ref : slug })
-    }
+    const reqs = (await listRequests(ref, { pendingOnly: true })).filter(r => !(agent && r.agent && r.agent !== agent) && isAuthorAllowed(r, allow))
+    if (!reqs.length) continue
+    // 처리 주체 (SPEC §24·§25 — 프로젝트 ai.json > 워크스페이스 aiMode > 기록): lite 면 맥이 가져가지 않는다(옛 앱이 써도)
+    const mode = await projectAiMode(ref)
+    if (!mode.macHandlesRequests) continue
+    for (const r of reqs) out.push({ ...r, workspace: ws.name, ref, project: multi && (counts.get(slug) ?? 0) > 1 ? ref : slug, aiMode: { aiMode: mode.aiMode, source: mode.source } })
   }
   return out.sort((a, b) => (a.created < b.created ? -1 : 1))
 }

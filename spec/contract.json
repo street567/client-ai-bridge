@@ -1,5 +1,5 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -29,6 +29,7 @@
     "editResource": "schemas/edit-resource.schema.json",
     "renderer": "schemas/renderer.schema.json",
     "export": "schemas/export.schema.json",
-    "otio": "schemas/otio.schema.json"
+    "otio": "schemas/otio.schema.json",
+    "projectAi": "schemas/project-ai.schema.json"
   }
 }

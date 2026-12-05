@@ -1,4 +1,4 @@
 source: /Users/pgzcore/Projects/delta-trend/clip-review-zero
-commit: 929b09c073161c50e3fb612ef00a68b530001fbb
-synced: 2026-12-05T09:01:23Z
+commit: 3e49881df112f6cc5602f836483b6954f4554b13
+synced: 2026-12-05T10:36:24Z
 (scripts/sync-spec.sh 로 복사한 사본입니다. 직접 고치지 마세요 — 원본은 앱 레포 spec/)

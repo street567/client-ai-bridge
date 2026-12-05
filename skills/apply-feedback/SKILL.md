@@ -24,6 +24,12 @@ description: 아이폰 Clipment 앱에서 남긴 영상 코멘트를 반영한�
 - 요청은 **채널 알림 / `wait_for_requests` 도구**로 받는다. 임시 셸 루프(`watch`·`sleep` 폴링 등)로 대신하지 않는다 — 이 세션이 채널 모드(`CLIPREV_CHANNEL=1`)가 아니면 데몬 알림·재푸시가 닿지 않는다.
 - "미처리 요청 N건, 확인 필요" 채널 알림(3분 넘게 아무도 안 잡은 요청의 재알림)이 오면 `wait_for_requests` 로 전부 확인해 바로 처리한다. 상태가 의심스러우면 `health` 도구(CLI `clipment health`)로 데몬·세션·미처리 요청을 점검한다.
 
+## 처리 주체 (SPEC §24·§25 — 먼저 확인)
+- **프로젝트의 `aiMode` 를 먼저 확인한다**: `wait_for_requests` 결과 요청마다, `list_projects`·`list_comments` 결과의 `aiMode` = `{ aiMode: mac|lite|auto, source: project|workspace|history|auto }`. CLI: `clipment projects`, `clipment ai <프로젝트>`.
+- **lite 프로젝트(또는 lite 워크스페이스)는 처리하지 않는다.** 폰의 Gemini Lite 가 처리하는 프로젝트이고, 맥에는 그 요청이 오지 않는다(옛 앱이 써도 도구가 거른다).
+- **Gemini Lite(`author: "gemini-lite"`)가 단 답글·편집·영상 없는 버전이 있는 프로젝트**는 사람이 다시 열어 맥에 보낸 경우(프로젝트 `ai.json` 이 `mac` 이고 요청이 온 경우)에만 처리한다. 그때는 Gemini 결과를 현재 상태로 받아들여 **그 위에서 이어서 고친다**(되돌리지 않는다. 사람이 다시 연 코멘트·새 요청만).
+- 처리 방식(`<프로젝트>/ai.json`)은 **사람만 정한다.** AI 는 쓰거나 바꾸지 않는다(`clipment ai <프로젝트> mac|lite|--clear` 는 사람이 직접 칠 때만).
+
 ## 작업 지침 (SPEC §11)
 - 워크스페이스·프로젝트 폴더의 `.clipment/preferences.md` 에 사람이 적어 둔 기본 지침(예: "자막 필요 없음", "편집은 윈도우 프리미어에서", "결과물 1080p")이다. 폰 앱에서도 고친다.
 - **요청을 처리하기 전에 반드시 읽는다**: `wait_for_requests` 결과의 `preferences`, 또는 `get_preferences`(ref=요청의 project). CLI: `clipment prefs <프로젝트>`.

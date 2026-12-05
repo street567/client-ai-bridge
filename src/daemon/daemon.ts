@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
-  listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, macHandlesWorkspace, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
+  listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
   handleRenderRequest, writeRendererCaps,
@@ -132,13 +132,13 @@ export class Daemon {
     for (const w of workspaces()) {
       if (!existsSync(w.path)) continue
       try { if ((await readWorkspaceContract(w.path)).readOnly) continue } catch { continue }
-      if (!(await macHandlesWorkspace(w.path))) continue // 라이트 워크스페이스(§24) 요청은 맥 일이 아님
       let projects: { id: string }[] = []
       try { projects = await listWorkspaceProjects(w) } catch { continue }
       for (const p of projects) {
         const ref = `${w.name}/${p.id}`
         try {
           if (await currentLock(ref)) continue
+          if (!(await projectAiMode(ref)).macHandlesRequests) continue // 라이트(§24·§25) 요청은 맥 일이 아님
           // 비종료 상태(pending/received/working)인 요청. 너무 오래된(maxAgeMin 초과) 것은 방치된 것으로 보고 무시
           for (const r of await listRequests(ref)) {
             if (r.state === 'done' || r.state === 'failed') continue

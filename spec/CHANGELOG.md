@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.22.0 — 프로젝트 처리 주체 고정 (`<프로젝트>/ai.json`)
+- §25 고쳐 쓰는 파일 `<프로젝트>/ai.json` `{schema:1, aiMode: mac|lite, set, by: app|mac, authorName?}`(quality.json 과 같은 규칙, 해제 = 삭제). 사람만 정한다(앱, 맥은 사람의 CLI 명령만 — AI 는 쓰지 않음).
+- 결정 우선순위: 프로젝트 ai.json > 워크스페이스 aiMode(lite|mac) > 기록(맥 기록 = 영상 버전·user/gemini-lite 아닌 답글·via mac 편집 → mac, 라이트 기록 = gemini-lite 답글·편집 → lite, 둘 다면 mac) > auto. lite 면 맥은 그 프로젝트 요청을 가져가지 않음(§24.3 경로). 앱은 auto 프로젝트를 라이트로 처음 처리할 때 ai.json lite 를 쓴다. 사람이 라이트 프로젝트를 mac 으로 바꾸면 맥은 Gemini 결과 위에서 이어 고친다.
+- 스키마 `project-ai`, 예시 `fixtures/project-ai.json`, 잘못된 예시 `fixtures/invalid/project-ai.*`, 시험 벡터 `conformance/project-ai-mode.json`. MINOR.
+
 ## 1.21.0 — 라이트 모드 · 처리 주체 (워크스페이스 aiMode)
 - §24 `workspace.json` 선택 필드 `aiMode`: `auto`(기본 — 살아 있는 컴퓨터(§20 heartbeat×3 이내, claude_login·claude_missing 없음)가 있으면 맥, 아니면 라이트) | `lite`(항상 폰 라이트, 맥은 그 워크스페이스 요청을 가져가지 않음 — 대기·알림·재알림·자동 처리·미처리 집계 제외, 옛 앱이 쓴 요청도) | `mac`(항상 맥, 없으면 기다림). previewQuality 와 같은 고쳐 쓰는 필드(다른 필드 보존·원자적·마지막이 이김·해제 = 삭제). 앱이 처리 주체를 정하고 라이트면 requests/ 를 쓰지 않는다.
 - 라이트 결과: §21 편집·§22 영상 없는 버전·§15 답글, 작성자 `author: "gemini-lite"`·`authorName: "Gemini Lite"`·`via: "app"`, 활동 기록은 폰 기기 파일(`agent: "gemini-lite"`) — §18 활동 기록을 폰도 쓴다.

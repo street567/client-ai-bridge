@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  allowedAuthors, currentLock, isAuthorAllowed, listComments, listReplies, listRequests, listWorkspaceProjects, macHandlesWorkspace, pendingRequests, readWorkspaceContract, workspaces,
+  allowedAuthors, currentLock, isAuthorAllowed, listComments, listReplies, listRequests, listWorkspaceProjects, pendingRequests, projectAiMode, readWorkspaceContract, workspaces,
   type PendingRequest,
 } from '../core/index.ts'
 import { DEFAULT_CONFIG, type DaemonConfig } from './config.ts'
@@ -164,12 +164,12 @@ export async function findStaleComments(now: number, olderThanMs: number): Promi
     let projects: { id: string }[] = []
     try { projects = await listWorkspaceProjects(w) } catch { continue }
     try { if ((await readWorkspaceContract(w.path)).readOnly) continue } catch { continue }
-    if (!(await macHandlesWorkspace(w.path))) continue // 라이트 워크스페이스(§24): 폰이 처리하므로 미처리로 세지 않음
     const allow = allowedAuthors(w)
     for (const p of projects) {
       const ref = `${w.name}/${p.id}`
       try {
         if (await currentLock(ref)) continue
+        if (!(await projectAiMode(ref)).macHandlesRequests) continue // 라이트(§24·§25): 폰이 처리하므로 미처리로 세지 않음
         const open = (await listComments(ref, { status: 'open' })).filter(c => isAuthorAllowed(c, allow) && c.via !== 'channel')
         if (!open.length) continue
         // 다시 열린 코멘트: 현재 open 상태를 만든 (가장 최근 status) 답글의 created 가 기준

@@ -1,0 +1,240 @@
+{
+ "description": "SPEC §25 프로젝트 처리 주체 (1.22). 입력 project(<프로젝트>/ai.json 의 aiMode, 없으면 null)·workspace(workspace.json aiMode, 없으면 null)·history(versions[]: meta.json 내용 일부, replies[]: 답글 author·kind, edits[]: 편집 묶음·스냅샷 author·via) → expected{aiMode: mac|lite|auto, source: project|workspace|history|auto, macHandlesRequests}. 우선순위 project > workspace(auto 아님) > history(맥 기록 > 라이트 기록) > auto.",
+ "cases": [
+  {
+   "name": "아무것도 없음 → auto",
+   "project": null,
+   "workspace": null,
+   "history": {},
+   "expected": {
+    "aiMode": "auto",
+    "source": "auto",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "워크스페이스 lite, 기록 없음 → lite(workspace)",
+   "project": null,
+   "workspace": "lite",
+   "history": {},
+   "expected": {
+    "aiMode": "lite",
+    "source": "workspace",
+    "macHandlesRequests": false
+   }
+  },
+  {
+   "name": "프로젝트 ai.json 이 워크스페이스보다 우선 (ws lite, 프로젝트 mac)",
+   "project": "mac",
+   "workspace": "lite",
+   "history": {},
+   "expected": {
+    "aiMode": "mac",
+    "source": "project",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "프로젝트 ai.json lite 는 맥 기록보다 우선",
+   "project": "lite",
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "file": "preview.mp4"
+     }
+    ],
+    "replies": [
+     {
+      "author": "claude"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "lite",
+    "source": "project",
+    "macHandlesRequests": false
+   }
+  },
+  {
+   "name": "워크스페이스 mac 은 라이트 기록보다 우선",
+   "project": null,
+   "workspace": "mac",
+   "history": {
+    "replies": [
+     {
+      "author": "gemini-lite"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "workspace",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 영상 버전(맥이 게시) → mac(history)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "file": "preview.mp4"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + Claude 답글 → mac(history)",
+   "project": null,
+   "workspace": "auto",
+   "history": {
+    "replies": [
+     {
+      "author": "user"
+     },
+     {
+      "author": "claude"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 맥이 쓴 편집 묶음(via mac) → mac(history)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 0
+      }
+     }
+    ],
+    "edits": [
+     {
+      "author": "claude",
+      "via": "mac"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 라이트 답글만 → lite(history) (ai.json 이 아직 동기화 전)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 0
+      }
+     }
+    ],
+    "replies": [
+     {
+      "author": "gemini-lite"
+     }
+    ],
+    "edits": [
+     {
+      "author": "gemini-lite",
+      "via": "app"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "lite",
+    "source": "history",
+    "macHandlesRequests": false
+   }
+  },
+  {
+   "name": "auto + 맥 기록과 라이트 기록이 둘 다 → mac(history) (가로채기 방지)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "replies": [
+     {
+      "author": "gemini-lite"
+     },
+     {
+      "author": "codex"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "사람 답글·확인 답글·사람 편집(via app)·영상 없는 버전만 → auto",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 0
+      }
+     }
+    ],
+    "replies": [
+     {
+      "author": "user"
+     },
+     {
+      "author": "user",
+      "kind": "review"
+     }
+    ],
+    "edits": [
+     {
+      "author": "user",
+      "via": "app"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "auto",
+    "source": "auto",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "모르는 aiMode 값은 없는 것으로 (ai.json auto, ws turbo)",
+   "project": "auto",
+   "workspace": "turbo",
+   "history": {
+    "replies": [
+     {
+      "author": "claude"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  }
+ ]
+}

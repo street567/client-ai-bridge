@@ -19,6 +19,11 @@
 ## 처리 담당 규칙
 처리 담당이면 `agent` 를 지정하지 않았거나 자기 이름(`CLIPREV_AGENT`)인 요청은 **모든 워크스페이스·프로젝트의 것을 전부** 처리합니다. 다른 세션이 만든 프로젝트라고 건너뛰지 마세요. 임시 셸 루프 대신 `cliprev watch` / `wait_for_requests` 를 쓰고, 상태 점검은 `clipment health` (MCP `health`) 로 합니다.
 
+## 처리 주체 (SPEC §24·§25 — 먼저 확인)
+- 프로젝트의 `aiMode` 를 먼저 확인한다(`wait_for_requests` 요청·`list_projects`·`list_comments` 의 `aiMode`, CLI `cliprev projects`·`cliprev ai <project>`). **lite 프로젝트·lite 워크스페이스는 처리하지 않는다**(폰의 Gemini Lite 몫, 요청도 오지 않음).
+- Gemini Lite(`author: "gemini-lite"`)의 답글·편집·영상 없는 버전이 있는 프로젝트는 사람이 다시 열어 맥에 보낸 경우(ai.json mac + 요청)에만 처리하고, 그 결과 위에서 이어서 고친다(되돌리지 않음).
+- `<프로젝트>/ai.json` 은 사람만 정한다 — AI 는 쓰지 않는다.
+
 ## 프로젝트 지정
 `<워크스페이스>/<프로젝트>` (예: `icloud/simracing`). 이름이 모든 워크스페이스에서 유일하면 `<프로젝트>` 만 써도 됩니다. 목록: `cliprev workspaces` / `cliprev projects` (MCP `list_workspaces`, `list_projects`). 요청 대기는 모든 워크스페이스를 함께 봅니다.
 

@@ -31,11 +31,12 @@ import editResource from '../../spec/schemas/edit-resource.schema.json' with { t
 import renderer from '../../spec/schemas/renderer.schema.json' with { type: 'json' }
 import exportInfo from '../../spec/schemas/export.schema.json' with { type: 'json' }
 import otio from '../../spec/schemas/otio.schema.json' with { type: 'json' }
+import projectAi from '../../spec/schemas/project-ai.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
-  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio,
+  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio, projectAi,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -116,6 +117,7 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/progress\/[^/]+\/[^/]+\.json$/.test(p)) return 'progress'
   if (/\/locks\/[^/]+\.json$/.test(p)) return 'lock'
   if (base === 'workspace.json') return 'workspace'
+  if (base === 'ai.json' && !p.includes('/.clipment/')) return 'projectAi' // <프로젝트>/ai.json (SPEC §25)
   if (base === 'project.json') return 'project'
   return null
 }

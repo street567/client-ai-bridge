@@ -13,7 +13,7 @@ import {
   publishVersion, getEffectiveQuality, setProjectQuality, clearProjectQuality, getWorkspaceQualityInfo, setWorkspaceQuality, assertQuality, QUALITY_SOURCE_LABEL, QUALITIES, getUploadInfo, setUploadVersion, clearUploadVersion, sleep, ValidationError, readPreferences, setPreferences, initWorkspacePrefs,
   describeScript, getPosts, readTargets, writePost, addPostTarget, reorderPostTargets, POST_LANGUAGES, generateVoices, buildNarration, createTtsEngine,
   loadEditState, writeEdit, initTimeline, startTimelineFromVersion, startTimelineFromSources, SOURCE_ORDERS, type SourceOrder, renderProjectTimeline, addResource, addResources, listResources, resourceFile, compactTimeline, publishLiveVersion, exportVersion, latestVersionNumber, publicResource,
-  macHandlesWorkspace, AI_MODE_LABEL,
+  AI_MODE_LABEL, AI_SOURCE_LABEL, projectAiMode, projectAiModeInfo, setProjectAiMode,
   type CommentStatus, type ProgressState, type Op,
 } from './core/index.ts'
 import { localTime, parseSeconds, updateClaudePlugin } from './cliutil.ts'
@@ -31,7 +31,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
                                               --fix: workspace.json 없는 워크스페이스에 생성. 폴더를 옮기거나 지우지 않음
   init <project> [--title T] [--note N]       새 프로젝트 "제안"만 씀 (폴더를 만들지 않음) — 아이폰 앱에서 승인해야 만들어짐 (SPEC §17)
   proposals [--json]                          대기 중 제안 + 승인된 결정 실행(프로젝트 생성) + 최근 결과
-  projects [--json]
+  projects [--json]                                            프로젝트 목록 + 처리 방식(aiMode·출처, SPEC §25)
+  ai <project> [mac|lite|--clear] [--json]                     (사람용) 프로젝트 처리 방식 보기·고정·해제 — <프로젝트>/ai.json
   prefs <project|워크스페이스> [--json]        작업 지침 보기 (프로젝트면 프로젝트+워크스페이스, SPEC §11)
   prefs init <워크스페이스>|--all              워크스페이스 지침 초안 생성 (이미 있으면 그대로 둠)
   prefs set <project|워크스페이스> --file F [--force]   지침 전체 교체 (F 가 - 면 표준 입력)
@@ -212,8 +213,18 @@ async function main() {
       return void console.log(r.combined ?? `작업 지침 없음 (${r.projectFile ?? r.workspaceFile})`)
     }
     case 'projects': {
-      const ps = await listProjects()
-      return o.json ? json(ps) : ps.forEach(x => console.log(`${x.ref}\t${x.title}${x.locked ? '\t[완료·잠금]' : ''}`))
+      const ps = await Promise.all((await listProjects()).map(async x => ({ ...x, aiMode: await projectAiModeInfo(x.ref) })))
+      return o.json ? json(ps) : ps.forEach(x => console.log(`${x.ref}\t${x.title}\t처리: ${x.aiMode.aiMode}(${AI_SOURCE_LABEL[x.aiMode.source]})${x.locked ? '\t[완료·잠금]' : ''}`))
+    }
+    case 'ai': {
+      // 사람용 명령: 프로젝트 처리 방식 고정 (SPEC §25 <프로젝트>/ai.json, by "mac"). AI 는 쓰지 않는다
+      const project = need(p[0], 'project')
+      const v = p[1]
+      if (o.clear && v !== undefined) throw new ValidationError('값과 --clear 는 함께 쓸 수 없습니다')
+      if (v !== undefined && v !== 'mac' && v !== 'lite') throw new ValidationError(`잘못된 값: ${v} (mac|lite|--clear)`)
+      const r = o.clear ? await setProjectAiMode(project, null, { authorName: o['author-name'] })
+        : v ? await setProjectAiMode(project, v, { authorName: o['author-name'] }) : await projectAiMode(project)
+      return o.json ? json(r) : console.log(`${project}\t처리: ${r.aiMode}(${AI_SOURCE_LABEL[r.source]})${r.macHandlesRequests ? '' : '\t맥은 이 프로젝트 요청을 가져가지 않음'}`)
     }
     case 'lock':
     case 'unlock': {
@@ -527,8 +538,9 @@ async function main() {
         console.error(newerContractMessage(wc.version))
         return o.json ? json([]) : undefined
       }
-      if (!(await macHandlesWorkspace(rw.path))) {
-        if (!o.json) console.error(`라이트 워크스페이스(aiMode=lite)라 맥은 요청을 가져오지 않습니다 — 폰이 처리합니다: ${rw.name}`)
+      const pm = await projectAiMode(project)
+      if (!pm.macHandlesRequests) {
+        if (!o.json) console.error(`라이트(aiMode=lite, 출처 ${AI_SOURCE_LABEL[pm.source]})라 맥은 요청을 가져오지 않습니다 — 폰이 처리합니다: ${project}`)
         return o.json ? json([]) : undefined
       }
       const allow = allowedAuthors(rw)
@@ -776,7 +788,7 @@ async function watch(project: string | undefined, includeExisting: boolean) {
         if (!warnedWs.has(workspace)) { warnedWs.add(workspace); console.error(`[${workspace}] ${newerContractMessage(wc.version)}`) }
         continue
       }
-      if (wsObj && !(await macHandlesWorkspace(wsObj.path))) continue // 라이트 워크스페이스(§24)
+      if (!(await projectAiMode(ref)).macHandlesRequests) continue // 라이트(§24·§25)
       const allow = allowedAuthors(wsObj)
       for (const r of await listRequests(ref)) if (isAuthorAllowed(r, allow)) emit({ kind: 'request', workspace, project: ref, ...r }, 'q:' + ref + r.id)
     }

@@ -1,0 +1,39 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "<프로젝트>/ai.json",
+ "description": "프로젝트 처리 주체 고정 (SPEC §25, 1.22). 고쳐 쓰는 파일(§13 quality.json 과 같은 규칙: 원자적 tmp+rename, 마지막에 쓴 쪽이 이김, 해제 = 파일 삭제). 사람만 정한다 — 앱(사람의 선택·라이트 첫 처리) 또는 맥 CLI 의 사람 명령만 쓰고 AI 는 쓰지 않는다.",
+ "type": "object",
+ "required": [
+  "schema",
+  "aiMode",
+  "set",
+  "by"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "aiMode": {
+   "enum": [
+    "mac",
+    "lite"
+   ]
+  },
+  "set": {
+   "type": "string",
+   "minLength": 10,
+   "description": "정한 시각 ISO 8601 UTC"
+  },
+  "by": {
+   "enum": [
+    "app",
+    "mac"
+   ]
+  },
+  "authorName": {
+   "type": "string",
+   "maxLength": 64
+  }
+ },
+ "additionalProperties": true
+}

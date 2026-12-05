@@ -132,7 +132,9 @@ describe('mcp server', () => {
     try {
       const tools = (await c.listTools()).tools.map(t => t.name).sort()
       expect(tools).toEqual(['add_comment', 'add_post_target', 'daemon_status', 'get_frame', 'get_posts', 'get_preferences', 'get_thread', 'health', 'index_root', 'list_comments', 'list_projects', 'list_proposals', 'list_versions', 'list_workspaces', 'preview_quality', 'propose_project', 'publish_version', 'reorder_post_targets', 'reply', 'report_progress', 'resource_add', 'resources_list', 'script_get', 'script_set', 'set_preferences', 'timeline_apply', 'timeline_get', 'timeline_init', 'timeline_render', 'upload_version', 'voice_generate', 'wait_for_requests', 'write_post'])
-      expect(text(await c.callTool({ name: 'list_projects', arguments: {} }))[0].id).toBe('demo')
+      const lp = text(await c.callTool({ name: 'list_projects', arguments: {} }))
+      expect(lp[0].id).toBe('demo')
+      expect(lp[0].aiMode).toEqual({ aiMode: 'auto', source: 'auto' })
       const meta = text(await c.callTool({ name: 'publish_version', arguments: { project: 'demo', video_path: clip, note: 'n' } }))
       expect(meta.version).toBe(1)
 
@@ -145,6 +147,7 @@ describe('mcp server', () => {
       const w = text(await c.callTool({ name: 'wait_for_requests', arguments: { timeout_sec: 3 } }))
       expect(w.requests.map((r: any) => r.id)).toEqual([rid])
       expect(w.requests[0].project).toBe('demo')
+      expect(w.requests[0].aiMode).toEqual({ aiMode: 'mac', source: 'history' }) // 맥이 영상 버전을 게시함 → 기록으로 mac (SPEC §25)
 
       const fr: any = await c.callTool({ name: 'get_frame', arguments: { project: 'demo', commentId: cid } })
       expect(fr.content[0].type).toBe('image')
@@ -159,7 +162,7 @@ describe('mcp server', () => {
       const rep = text(await c.callTool({ name: 'reply', arguments: { project: 'demo', commentId: cid, text: '반영', status: 'done', fixedIn: 2 } }))
       expect(rep.author).toBe('codex')
       const open = text(await c.callTool({ name: 'list_comments', arguments: { project: 'demo', status: 'open' } }))
-      expect(open).toEqual([])
+      expect(open).toEqual({ project: 'demo', aiMode: { aiMode: 'mac', source: 'history' }, comments: [] })
       const bad: any = await c.callTool({ name: 'get_thread', arguments: { project: 'demo', commentId: '../../x' } })
       expect(bad.isError).toBe(true)
     } finally {

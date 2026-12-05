@@ -1,5 +1,12 @@
 # 변경 이력
 
+## Unreleased (0.18.0) — 프로젝트 처리 주체 고정 (계약 1.22, SPEC §25)
+- **처리 주체 판정** `projectAiMode`(`src/core/aimode.ts`): 프로젝트 `<프로젝트>/ai.json`(mac|lite) > 워크스페이스 `aiMode`(lite|mac) > 기록(맥 기록 = 영상 버전·user/gemini-lite 가 아닌 답글·via mac 편집 → mac, 라이트 기록 = gemini-lite 답글·편집 → lite, 둘 다면 mac) > auto. 순수 `resolveProjectAiMode`·`historyMode` 는 `spec/conformance/project-ai-mode.json` 통과.
+- **lite 프로젝트 요청은 가져가지 않는다**: `pendingRequests` 가 프로젝트 단위로 판정(워크스페이스 lite 도 같은 경로 — 프로젝트 ai.json mac 이면 워크스페이스 lite 보다 우선)하므로 wait_for_requests·채널/데몬 알림·autoRun·render_timeline·재알림이 모두 건너뜀. health stale 코멘트·데몬 isIdle·CLI requests/watch 도 프로젝트 단위.
+- **표시**: wait_for_requests 요청마다·`list_projects` 항목마다 `aiMode {aiMode, source: project|workspace|history|auto}`, `list_comments` 는 `{ project, aiMode, comments }` 로 바뀜. CLI `clipment projects` 에 `처리:` 열.
+- **사람용 CLI** `clipment ai <project> [mac|lite|--clear]`: ai.json 쓰기(by "mac", 스키마 `projectAi` 검증)·삭제. MCP 도구는 없음(AI 는 쓰지 않음).
+- 지침(MCP instructions·apply-feedback 스킬): aiMode 를 먼저 확인, lite 는 처리하지 않음, Gemini Lite 결과가 있는 프로젝트는 사람이 맥으로 다시 보낸 경우에만 그 결과 위에서 이어 고침. 지원 계약 1.22, spec 동기화(clip-review-zero 3e49881).
+
 ## Unreleased (0.17.0) — 라이트 모드 워크스페이스 (계약 1.21, SPEC §24)
 - **`workspace.json` `aiMode`**(auto|lite|mac, 없음·모르는 값 = auto) 읽기: `src/core/aimode.ts`(`parseAiMode`·`readWorkspaceAiMode`·`macHandlesWorkspace`·순수 `pickProcessor` — `spec/conformance/ai-mode.json` 통과, `LITE_AGENT` = "gemini-lite").
 - **lite 워크스페이스의 요청은 맥이 가져가지 않는다**(옛 앱이 써도): `pendingRequests` 에서 빼서 wait_for_requests·채널 알림·데몬 알림·autoRun·render_timeline·unclaimed 재알림이 모두 건너뜀, health 미처리 요청·stale 코멘트 집계 제외, 데몬 업데이트 한가함 판단 제외, CLI `requests`(빈 목록 + 안내)·`watch` 제외. 맥은 aiMode 를 바꾸지 않는다.

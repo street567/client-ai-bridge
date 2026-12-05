@@ -113,3 +113,66 @@ describe('lite 워크스페이스: 맥은 요청을 가져가지 않는다', () 
     expect(JSON.parse(req.stdout)).toEqual([])
   })
 })
+
+// ---------- 프로젝트 처리 주체 고정 (SPEC §25, 1.22) ----------
+import { historyMode, projectAiMode, resolveProjectAiMode, setProjectAiMode } from '../src/core/index.ts'
+const pvectors = JSON.parse(readFileSync(join(import.meta.dir, '../spec/conformance/project-ai-mode.json'), 'utf8'))
+
+describe('SPEC §25.2 프로젝트 처리 주체 시험 벡터 (spec/conformance/project-ai-mode.json)', () => {
+  for (const c of pvectors.cases) {
+    test(c.name, () => {
+      expect(resolveProjectAiMode(c.project, c.workspace, c.history)).toEqual(c.expected)
+    })
+  }
+  test('기록: 영상 없는 버전·사람 답글만이면 기록 없음', () => {
+    expect(historyMode({ versions: [{ file: '', live: { rev: 0 } }], replies: [{ author: 'user' }] })).toBeNull()
+  })
+})
+
+describe('프로젝트 ai.json · 기록 (파일)', () => {
+  const writeAi = (mode: string) => writeFileSync(join(root, 'demo', 'ai.json'), JSON.stringify({ schema: 1, aiMode: mode, set: iso(), by: 'app' }))
+  test('ai.json lite → 맥은 그 프로젝트 요청을 가져가지 않음, mac 이면 워크스페이스 lite 보다 우선', async () => {
+    const id = await withRequest()
+    expect((await pendingRequests(undefined, null))[0]).toMatchObject({ id, aiMode: { aiMode: 'auto', source: 'auto' } })
+    writeAi('lite')
+    expect(await projectAiMode('demo')).toEqual({ aiMode: 'lite', source: 'project', macHandlesRequests: false })
+    expect(await pendingRequests(undefined, null)).toEqual([])
+    setMode('lite'); writeAi('mac')
+    expect((await pendingRequests(undefined, null)).map(r => r.id)).toEqual([id])
+  })
+  test('auto 프로젝트: Claude 답글이 있으면 mac(기록), Gemini Lite 답글만이면 lite(기록) → 요청 제외', async () => {
+    const id = await withRequest()
+    const cid = uid()
+    appWrite(root, 'demo', `replies/${cid}/${uid()}.json`, { schema: 1, commentId: cid, author: 'gemini-lite', text: 'x', status: 'done', created: iso() })
+    expect(await projectAiMode('demo')).toMatchObject({ aiMode: 'lite', source: 'history' })
+    expect(await pendingRequests(undefined, null)).toEqual([])
+    appWrite(root, 'demo', `replies/${cid}/${uid()}.json`, { schema: 1, commentId: cid, author: 'claude', text: 'y', created: iso() })
+    expect(await projectAiMode('demo')).toMatchObject({ aiMode: 'mac', source: 'history' })
+    expect((await pendingRequests(undefined, null)).map(r => r.id)).toEqual([id])
+  })
+  test('lite 프로젝트는 health stale 코멘트·데몬 한가함에서도 빠진다', async () => {
+    await withRequest(iso(-5 * 60), 'answer')
+    appWrite(root, 'demo', `comments/${uid()}.json`, { schema: 1, version: 1, t: 1, end: null, tag: 'cut', text: '컷', author: 'user', created: iso(-40 * 60) })
+    writeAi('lite')
+    const r = await buildHealthReport({ daemon: { installed: true, loaded: true, running: true, pid: 1 } })
+    expect(r.unclaimed).toEqual([])
+    expect(r.staleComments).toEqual([])
+    const d = new Daemon({ env: fakeEnv(), notifier: async () => {}, config: () => ({ ...DEFAULT_CONFIG, autoRun: 'off' }), noWatch: true, logger: new Logger(join(home, 'd.log')), appDir: process.cwd() })
+    expect(await d.isIdle()).toBe(true)
+  })
+  test('사람용 CLI: clipment ai 고정·해제(by mac, 스키마 검증), projects 에 모드 열', async () => {
+    await initProject('demo')
+    const cli = (...a: string[]) => spawnSync('bun', [join(import.meta.dir, '../src/cli.ts'), ...a], { env: { ...process.env }, encoding: 'utf8' })
+    let out = cli('ai', 'demo', 'lite', '--json')
+    expect(JSON.parse(out.stdout)).toEqual({ aiMode: 'lite', source: 'project', macHandlesRequests: false })
+    const f = JSON.parse(readFileSync(join(root, 'demo', 'ai.json'), 'utf8'))
+    expect(f).toMatchObject({ schema: 1, aiMode: 'lite', by: 'mac' })
+    expect(isValid('projectAi', f)).toBe(true)
+    expect(cli('projects').stdout).toContain('처리: lite(프로젝트 지정)')
+    expect(cli('ai', 'demo', 'gemini').status).not.toBe(0)
+    out = cli('ai', 'demo', '--clear', '--json')
+    expect(JSON.parse(out.stdout)).toMatchObject({ aiMode: 'auto', source: 'auto' })
+    await setProjectAiMode('demo', 'mac')
+    expect(await projectAiMode('demo')).toMatchObject({ aiMode: 'mac', source: 'project' })
+  })
+})

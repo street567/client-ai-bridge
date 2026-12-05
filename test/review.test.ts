@@ -252,7 +252,7 @@ describe('MCP 왕복', () => {
       expect(noIn.isError).toBe(true)
       review(cm.id, 5)
       const other = mkComment({ version: 7 })
-      const got = text(await client.callTool({ name: 'list_comments', arguments: { project: 'demo', ids: [cm.id, other, uid()] } }))
+      const got = text(await client.callTool({ name: 'list_comments', arguments: { project: 'demo', ids: [cm.id, other, uid()] } })).comments
       expect(got.map((x: any) => x.id).sort()).toEqual([cm.id, other].sort())
       expect(got.find((x: any) => x.id === cm.id)).toMatchObject({ approved: true, fixedAt: 4.5, via: 'channel' })
       const th = text(await client.callTool({ name: 'get_thread', arguments: { project: 'demo', commentId: cm.id } }))
