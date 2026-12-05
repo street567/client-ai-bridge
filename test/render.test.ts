@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  fromOtio,
   addResource, atempoChain, buildRenderPlan, checkSupport, initTimeline, jxaRasterizer, listResources, loadEditState, probeMedia,
   publicResource, renderAndPublish, writeEdit, handleRenderRequest, rendererCaps, writeRendererCaps, isValid, type EditTimeline, type TextRasterizer,
 } from '../src/core/index.ts'
@@ -85,6 +86,12 @@ describe('타임라인 → ffmpeg 렌더 → 게시', () => {
     expect(tl.edit.tracks.length).toBe(3)
     expect(tl.render.renderer).toBe('ffmpeg')
     expect(tl.render.unsupported.length).toBe(res.unsupported.length)
+    // §23 표준 쌍둥이: 1.17 렌더 버전도 timeline.otio (edit 와 왕복 같음)
+    const otio = JSON.parse(readFileSync(join(vdir, 'timeline.otio'), 'utf8'))
+    expect(isValid('otio', otio)).toBe(true)
+    const { rev: _r, snapshot: _s, head: _h, ...pinned } = tl.edit
+    expect(fromOtio(otio).timeline).toEqual(pinned)
+    expect(otio.metadata.clipment.version).toBe(1)
   }, 180_000)
 
   test('render_timeline 요청: 맡아서 렌더·게시하고 done, 이미 맡은 요청은 건너뜀, head 가 없으면 기다림', async () => {

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  addResource, buildRenderPlan, exportVersion, extractFrame, frameTimeline, getUploadInfo, handleRenderRequest, initTimeline, isValid,
+  addResource, buildRenderPlan, fromOtio, exportVersion, extractFrame, frameTimeline, getUploadInfo, handleRenderRequest, initTimeline, isValid,
   listVersions, liveMetaFields, publishLiveVersion, resolveUploadVersion, writeEdit, type EditTimeline, type VersionMeta,
 } from '../src/core/index.ts'
 import { iso, tempRoot, uid } from './helpers.ts'
@@ -90,7 +90,14 @@ describe('영상 없는 버전 게시 · 프레임 · 내보내기 (실제 ffmpe
     const r = await publishLiveVersion('p', { note: '첫 고정' })
     expect(r.reused).toBe(false)
     const vdir = join(root, 'p', 'versions', 'v001')
-    expect(readdirSync(vdir).sort()).toEqual(['meta.json', 'timeline.json'])
+    expect(readdirSync(vdir).sort()).toEqual(['meta.json', 'timeline.json', 'timeline.otio'])
+    // §23 표준 쌍둥이: 그 버전 edit 를 같은 규칙으로 옮긴 것
+    const otio = JSON.parse(readFileSync(join(vdir, 'timeline.otio'), 'utf8'))
+    expect(isValid('otio', otio)).toBe(true)
+    const { rev: _rv, snapshot: _sn, head: _hd, ...pinned } = JSON.parse(readFileSync(join(vdir, 'timeline.json'), 'utf8')).edit
+    expect(fromOtio(otio).timeline).toEqual(pinned)
+    expect(otio.metadata.clipment).toMatchObject({ version: 1, rev: 0 })
+    expect(otio.tracks.children[0].children[0].media_references.DEFAULT_MEDIA.target_url).toMatch(/^resources\//)
     const meta = JSON.parse(readFileSync(join(vdir, 'meta.json'), 'utf8'))
     expect(isValid('meta', meta)).toBe(true)
     expect(meta).not.toHaveProperty('file')

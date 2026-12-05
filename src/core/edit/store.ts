@@ -5,14 +5,15 @@ import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
 import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import { isId, projectDir, resolveProject, safeJoin, ValidationError } from '../paths.ts'
-import { isPlaceholder, listJsonStems, readJson, writeJsonNew } from '../fsutil.ts'
+import { atomicWriteNew, isPlaceholder, listJsonStems, readJson, writeJsonNew } from '../fsutil.ts'
 import { assertValid, isValid } from '../validate.ts'
 import { assertWorkspaceWritable } from '../contract.ts'
-import { assertUnlocked, listVersions } from '../store.ts'
+import { assertUnlocked, getProject, listVersions } from '../store.ts'
 import { logProjectActivity, proposalMachine } from '../activity.ts'
 import { agentName } from '../wait.ts'
 import { probeMedia } from '../render/ffmpeg.ts'
 import { readCaptured, type CaptureReader } from './captured.ts'
+import { otioText, type OtioState } from './otio.ts'
 import { applyEdits, editOrder, materializeTimeline, timelineDuration, type EditCanvas, type EditFile, type EditTimeline, type Materialized, type Op, type Snapshot } from './model.ts'
 
 export const editDir = (ref: string) => safeJoin(projectDir(ref), 'edit')
@@ -87,6 +88,7 @@ export async function initTimeline(ref: string, canvas: EditCanvas, o: { force?:
     timeline: { ...(o.timeline ?? {}), canvas, tracks: o.timeline?.tracks ?? [] } as EditTimeline,
   }
   await writeJsonNew(join(snapshotsDir(ref), id + '.json'), snap)
+  await writeSnapshotOtio(ref, snap)
   await logProjectActivity(ref, { action: 'timeline_edit', summary: `편집 타임라인 시작 (${canvas.width}×${canvas.height} ${canvas.fps}fps)` })
   return (await loadEditState(ref))!
 }
@@ -152,8 +154,27 @@ export async function compactTimeline(ref: string, o: { minPending?: number; min
     created: new Date().toISOString(), author: agentName(), via: 'mac', device: deviceName(), timeline: r.timeline,
   }
   await writeJsonNew(join(snapshotsDir(ref), snap.id + '.json'), snap)
+  await writeSnapshotOtio(ref, snap)
   await logProjectActivity(ref, { action: 'timeline_edit', summary: `타임라인 접기: 편집 ${prefix.length}개 → rev ${snap.rev}` })
   return snap
+}
+
+// ---------- 표준 타임라인 쌍둥이 (§23) ----------
+
+/** 이 프로젝트의 리소스 정보·제목으로 만든 timeline.otio 텍스트 (스키마 검증 후). 마커(코멘트)는 넣지 않는다 */
+export async function projectOtioText(ref: string, timeline: EditTimeline, state: OtioState): Promise<string> {
+  const resources = await listResources(ref)
+  const name = (await getProject(ref))?.title || resolveProject(ref).slug
+  const text = otioText({ timeline, resources, name, state })
+  assertValid('otio', JSON.parse(text), 'timeline.otio')
+  return text
+}
+
+/** 스냅샷 .json 을 쓴 뒤 같은 이름의 .otio (선택 파일 — 실패해도 스냅샷은 그대로) */
+async function writeSnapshotOtio(ref: string, snap: Snapshot): Promise<void> {
+  try {
+    await atomicWriteNew(join(snapshotsDir(ref), snap.id + '.otio'), await projectOtioText(ref, snap.timeline, { rev: snap.rev, snapshot: snap.id }))
+  } catch { /* 선택 파일: 원본은 .json */ }
 }
 
 // ---------- 리소스 (§21.6) ----------

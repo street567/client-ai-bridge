@@ -1,5 +1,10 @@
 # 변경 이력
 
+## Unreleased (0.16.0) — 표준 타임라인 OpenTimelineIO 쌍둥이 (계약 1.20, SPEC §23)
+- **`src/core/edit/otio.ts`**(순수, 외부 라이브러리 없음): `toOtio`/`otioText`(편집 타임라인 → OTIO JSON Timeline.1·Stack.1·Track.1·Clip.2·Gap.1·ExternalReference.1/MissingReference.1·LinearTimeWarp.1·Marker.2, RationalTime = canvas.fps 정수 프레임) · `fromOtio`(되읽기: metadata.clipment 로 원래 타임라인 그대로, 다른 편집기에서 추가한 클립은 위치·구간·배속으로 항목). 화면 항목 → Video, 소리 항목 → Audio, 겹침은 레인(위아래 순서 보존), video 원본 소리는 "· sound" Audio 사본, 글자·단색은 metadata 를 품은 Gap, 숨김·음소거 → enabled false, 코멘트 → Marker(tag 색). `spec/conformance/otio.json` 통과, 왕복(타임라인→otio→타임라인, otio→타임라인→otio 같은 바이트).
+- **쌍둥이 파일 쓰기**: 영상 없는 버전 게시(`publishLiveVersion`)와 1.17 타임라인 렌더 게시(`renderAndPublish` → `publishVersion` `timelineOtio`)가 같은 stage 에서 `versions/vNNN/timeline.otio` 를 함께 공개(버전에 고정된 edit 그대로, 마커 없음). 스냅샷을 쓰면(`initTimeline`·`compactTimeline`) `edit/snapshots/<id>.otio` 도(선택 파일 — 실패해도 스냅샷은 그대로). 제목 = project.json title, target_url = 리소스 상대 path. 쓰기 전 스키마 `otio` 검증(`kindForPath`).
+- FCPXML·MCP/CLI 내보내기는 아직 없음. 지원 계약 1.20, spec 동기화(clip-review-zero 4eb3fb5).
+
 ## Unreleased (0.15.0) — 원본 촬영 시각·기초 구조 순서 (계약 1.19, SPEC §21.6)
 - **리소스 `captured`**: `resource_add`/`clipment resource-add` 가 원본 메타데이터에서 촬영 시각을 읽어 기록한다 — 영상·소리는 ffprobe 태그(`com.apple.quicktime.creationdate` → format `creation_time` → stream `creation_time`), 사진은 EXIF `DateTimeOriginal`(+`OffsetTimeOriginal`, 없으면 이 컴퓨터 시간대; exiftool 이 있으면 그것, 없으면 맥 ImageIO). 모르면 생략(파일 시각으로 지어내지 않음, 1971 년 전 값은 무시). `src/core/edit/captured.ts`.
 - **넣은 순서**: 새 리소스의 `created` 는 이미 있는 리소스보다 반드시 1ms 뒤. 여러 개를 한 번에(`resource_add` `paths`, CLI 파일 여러 개, `addResources`) 넣으면 그 순서대로 엄격히 증가.

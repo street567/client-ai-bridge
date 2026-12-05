@@ -1,0 +1,160 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "versions/vNNN/timeline.otio · edit/snapshots/<id>.otio",
+ "description": "표준 타임라인 (SPEC §23, 1.20): 편집 타임라인(§21.2)을 OpenTimelineIO JSON(Timeline.1)으로 옮긴 쌍둥이 파일. 불변. 이 스키마는 Clipment 가 쓰는 부분의 모양만 검사한다(OTIO 전체 스키마가 아님). 모르는 필드 허용.",
+ "type": "object",
+ "required": ["OTIO_SCHEMA", "metadata", "name", "tracks"],
+ "properties": {
+  "OTIO_SCHEMA": { "const": "Timeline.1" },
+  "name": { "type": "string" },
+  "global_start_time": { "anyOf": [ { "$ref": "#/$defs/rationalTime" }, { "type": "null" } ] },
+  "metadata": {
+   "type": "object",
+   "required": ["clipment"],
+   "properties": {
+    "clipment": {
+     "type": "object",
+     "required": ["schema", "timeline"],
+     "properties": {
+      "schema": { "const": 1 },
+      "timeline": { "type": "object", "required": ["canvas"], "not": { "required": ["tracks"] } },
+      "rev": { "type": "integer", "minimum": 0 },
+      "snapshot": { "type": "string" },
+      "head": { "type": ["string", "null"] },
+      "version": { "type": "integer", "minimum": 1 }
+     }
+    }
+   }
+  },
+  "tracks": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "children"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "Stack.1" },
+    "markers": { "type": "array", "items": { "$ref": "#/$defs/marker" } },
+    "children": { "type": "array", "items": { "$ref": "#/$defs/track" } }
+   }
+  }
+ },
+ "$defs": {
+  "rationalTime": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "rate", "value"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "RationalTime.1" },
+    "rate": { "type": "number", "exclusiveMinimum": 0 },
+    "value": { "type": "number" }
+   }
+  },
+  "timeRange": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "start_time", "duration"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "TimeRange.1" },
+    "start_time": { "$ref": "#/$defs/rationalTime" },
+    "duration": { "allOf": [ { "$ref": "#/$defs/rationalTime" }, { "properties": { "value": { "minimum": 0 } } } ] }
+   }
+  },
+  "clipmentMeta": {
+   "type": "object",
+   "properties": { "clipment": { "type": "object" } }
+  },
+  "track": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "name", "kind", "children"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "Track.1" },
+    "name": { "type": "string" },
+    "kind": { "enum": ["Video", "Audio"] },
+    "enabled": { "type": "boolean" },
+    "metadata": {
+     "type": "object",
+     "properties": {
+      "clipment": {
+       "type": "object",
+       "required": ["track", "role", "lane"],
+       "properties": {
+        "track": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["visual", "audio", "sound"] },
+        "lane": { "type": "integer", "minimum": 0 },
+        "fields": { "type": "object", "required": ["id"], "not": { "required": ["items"] } }
+       }
+      }
+     }
+    },
+    "children": {
+     "type": "array",
+     "items": { "anyOf": [ { "$ref": "#/$defs/clip" }, { "$ref": "#/$defs/gap" }, { "$ref": "#/$defs/transition" } ] }
+    }
+   }
+  },
+  "gap": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "source_range"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "Gap.1" },
+    "source_range": { "$ref": "#/$defs/timeRange" },
+    "metadata": { "$ref": "#/$defs/clipmentMeta" }
+   }
+  },
+  "transition": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA"],
+   "properties": { "OTIO_SCHEMA": { "const": "Transition.1" } }
+  },
+  "clip": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "name", "source_range", "media_references", "active_media_reference_key"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "Clip.2" },
+    "name": { "type": "string" },
+    "source_range": { "$ref": "#/$defs/timeRange" },
+    "metadata": { "$ref": "#/$defs/clipmentMeta" },
+    "effects": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": ["OTIO_SCHEMA"],
+      "if": { "properties": { "OTIO_SCHEMA": { "const": "LinearTimeWarp.1" } } },
+      "then": { "required": ["time_scalar"], "properties": { "time_scalar": { "type": "number", "exclusiveMinimum": 0 } } }
+     }
+    },
+    "active_media_reference_key": { "type": "string" },
+    "media_references": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": { "anyOf": [ { "$ref": "#/$defs/externalReference" }, { "$ref": "#/$defs/missingReference" } ] }
+    }
+   }
+  },
+  "externalReference": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "target_url"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "ExternalReference.1" },
+    "target_url": {
+     "type": "string",
+     "minLength": 1,
+     "description": "프로젝트 폴더 기준 상대 경로(§21.6 리소스 path 그대로). 절대 경로·URL 스킴(file: 등)·.. ·\\ 금지 — 개인 경로가 파일에 남지 않게",
+     "pattern": "^(?![/\\\\])(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*(^|/)\\.\\.(/|$))[^\\\\]+$"
+    },
+    "available_range": { "anyOf": [ { "$ref": "#/$defs/timeRange" }, { "type": "null" } ] }
+   }
+  },
+  "missingReference": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA"],
+   "properties": { "OTIO_SCHEMA": { "const": "MissingReference.1" } }
+  },
+  "marker": {
+   "type": "object",
+   "required": ["OTIO_SCHEMA", "marked_range", "color"],
+   "properties": {
+    "OTIO_SCHEMA": { "const": "Marker.2" },
+    "color": { "enum": ["PINK", "RED", "ORANGE", "YELLOW", "GREEN", "CYAN", "BLUE", "PURPLE", "MAGENTA", "BLACK", "WHITE"] },
+    "marked_range": { "$ref": "#/$defs/timeRange" },
+    "comment": { "type": "string" }
+   }
+  }
+ }
+}

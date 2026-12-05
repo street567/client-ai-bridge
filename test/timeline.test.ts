@@ -68,7 +68,7 @@ describe('resource 코멘트 통과 / 계약 1.15', () => {
     expect(cs[0]!.resource).toEqual({ id: 'bg-03', name: 'temples_clouds.mp4', kind: 'video' })
   })
   test('SUPPORTED = 1.15 = spec/contract.json', () => {
-    expect(SUPPORTED).toEqual({ major: 1, minor: 19 })
+    expect(SUPPORTED).toEqual({ major: 1, minor: 20 })
   })
 })
 

@@ -12,7 +12,7 @@ import { publishVersion } from '../media.ts'
 import { addProgress, getVersion, listProgress } from '../store.ts'
 import type { TimelineItem } from '../timeline.ts'
 import type { Quality, VersionMeta } from '../types.ts'
-import { loadEditState, listResources, resourceFile, type EditState, type Resource } from '../edit/store.ts'
+import { loadEditState, listResources, projectOtioText, resourceFile, type EditState, type Resource } from '../edit/store.ts'
 import { AUDIO_KINDS, type EditTimeline } from '../edit/model.ts'
 import { capabilityFields, FFMPEG_CAPS, renderTimelineFile, type RenderResult, type Unsupported } from './ffmpeg.ts'
 import { defaultTextRasterizer, type TextRasterizer } from './text.ts'
@@ -93,6 +93,7 @@ export async function renderAndPublish(ref: string, o: { head?: string | null; q
         edit: { rev: r.state.rev, snapshot: r.state.snapshot, head: r.state.head, canvas: r.state.timeline.canvas, duration: r.duration, tracks: r.state.timeline.tracks },
         render: { renderer: 'ffmpeg', machine: proposalMachine(), unsupported: r.unsupported.slice(0, 500) },
       },
+      timelineOtio: n => projectOtioText(ref, { canvas: r.state.timeline.canvas, duration: r.duration, tracks: r.state.timeline.tracks }, { rev: r.state.rev, snapshot: r.state.snapshot, head: r.state.head, version: n }),
     })
     await logProjectActivity(ref, { action: 'render', version: meta.version, summary: `타임라인 렌더 → v${meta.version}${r.unsupported.length ? ` (지원 안 함 ${r.unsupported.length}건)` : ''}` })
     return { meta, unsupported: r.unsupported, rev: r.state.rev, head: r.state.head, snapshot: r.state.snapshot }

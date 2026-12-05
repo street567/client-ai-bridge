@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.19.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.20.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -28,6 +28,7 @@ ClipReview/
         original.<ext>             # 선택 · 업로드용 원본 (§12, 원본 컨테이너 확장자 유지)
         meta.json
         timeline.json              # 선택 · 이 버전의 편집 구성(리소스) (§19, 불변). 영상 없는 버전(§22)은 필수
+        timeline.otio              # 선택 · 표준 타임라인(OpenTimelineIO) 쌍둥이 (§23, 불변). timeline.json 에 edit 가 있으면 씀
         exports/<id>.json · <id>.mp4  # 선택 · 내보내기(업로드용 인코딩) 결과 (§22.3, 불변)
       v002/ ...
     comments/<commentId>.json      # 앱(사용자)만 생성. 생성 후 수정 안 함
@@ -44,6 +45,7 @@ ClipReview/
     script/mine/<lineId>.m4a       # 선택 · 내 녹음 (§14, 앱이 씀)
     script/ai/<lineId>.m4a         # 선택 · AI 음성 (§14, 맥이 씀)
     edit/snapshots/<id>.json       # 선택 · 편집 타임라인 스냅샷 (§21, 불변, 누구나)
+    edit/snapshots/<id>.otio       # 선택 · 그 스냅샷의 표준 타임라인 쌍둥이 (§23, 불변, 누구나)
     edit/ops/<id>.json             # 선택 · 편집 묶음 (§21, 불변, 누구나)
     edit/resources/<rid>.json      # 선택 · 리소스 정보 (§21, 불변, 누구나)
     resources/…                    # 선택 · 리소스 실물 (§21)
@@ -622,3 +624,61 @@ versions/vNNN/exports/<id>.mp4   # 선택 · 내보낸 영상 (불변)
 - **1.17 이하 맥**: `get_frame` 등은 "preview.mp4 없음" 오류를 낸다. `render_timeline` 의 `export` 를 모르고 1.17 방식(새 영상 버전)으로 처리할 수 있다 — 1.18 앱은 `agent` 가 빈 요청을 쓰므로 맥 플러그인 업데이트(§18 최소 버전 배너)를 안내한다.
 - 영상이 있는 기존 버전·기존 방식(AI 가 영상을 만들어 게시) 프로젝트는 그대로다. 편집 모델 프로젝트에 영상 버전과 영상 없는 버전이 섞여 있어도 된다(리더는 버전마다 `live` 로 판단).
 - 편집 모델 프로젝트에서도 코멘트·답글·요청·게시 규칙(§1~§20)은 그대로다.
+
+
+## 23. 표준 타임라인 (OpenTimelineIO 쌍둥이 파일)
+
+편집 타임라인(§21.2)을 업계 표준 **OpenTimelineIO(OTIO) JSON**(`.otio`)으로도 둔다. 다빈치 리졸브는 `.otio` 를 바로 가져오고, 파이널컷(FCPXML)·프리미어(XML) 등은 OTIO 변환 도구로 이어 편집할 수 있다. (캡컷은 공개 API·프로젝트 형식이 없어 직접 연동하지 않는다.)
+**편집의 원본은 그대로 §21**(스냅샷 + 편집 묶음 — AI 편집 기록·되돌리기)이다. `.otio` 는 같은 타임라인을 표준 형식으로 옮긴 **파생 쌍둥이 파일**이며 편집에 쓰지 않는다(읽기 전용 기록).
+
+```
+versions/vNNN/timeline.otio      # 그 버전에 고정된 타임라인 (timeline.json 의 edit) — 불변
+edit/snapshots/<id>.otio         # 그 스냅샷의 timeline — 불변, 선택
+```
+
+### 23.1 위치와 쓰는 때
+- **버전** (`versions/vNNN/timeline.otio`): `timeline.json` 에 `edit` 가 있는 버전(영상 없는 버전 §22, 1.17 타임라인 렌더 버전)을 게시하는 쪽은 같은 stage 폴더 안에 `timeline.otio` 를 함께 써서 폴더째 공개한다(§4·§22.1). 버전 폴더가 이미 하나의 고정된 편집 상태이고 코멘트·내보내기가 붙는 단위라서, 외부 편집기로 넘길 기본 위치는 여기다.
+- **스냅샷** (`edit/snapshots/<id>.otio`, 선택): 스냅샷을 쓰는 쪽은 `<id>.json` 을 쓴 **뒤에** 같은 이름의 `.otio` 를 쓸 수 있다(없을 때만 만들기, tmp+rename). 스냅샷 고르기(§21.4)는 `.json` 만 보며 `.otio` 는 무시한다. 스냅샷 + 남은 편집인 "현재 상태"는 파일로 두지 않는다(계속 바뀌므로 — 필요하면 버전을 게시).
+- 두 파일 모두 **불변**(§1). 1.20 전에 만든 버전·스냅샷에는 없다 — 리더는 없으면 `timeline.json` `edit`(또는 스냅샷 `timeline`)에서 아래 규칙으로 만들어 쓸 수 있다(기존 폴더에 덧붙여 쓰지 않는다).
+- 쓰는 쪽은 스키마 `otio` 로 검증한다(§18). 모양이 깨진 `.otio` 는 무시한다(원본은 §21 이므로 잃는 것이 없다).
+
+### 23.2 변환 규칙 (결정적 — 모든 구현이 같은 결과)
+입력: 타임라인(§21.2), 리소스 정보(§21.6), 선택 `name`·편집 상태(`rev`·`snapshot`·`head`·`version`)·코멘트. 같은 입력이면 같은 JSON 값이다(키 순서·숫자 표기 `30`/`30.0` 은 같음으로 본다). 시험 벡터 `conformance/otio.json`.
+
+- **시각**: `RationalTime.1 { rate, value }`. `rate` = `canvas.fps`(양수가 아니면 30). `value` = 정수 프레임 = `floor(초 × rate + 0.5)`. 항목 길이는 `max(끝 프레임 − 시작 프레임, 1)`.
+- **Timeline.1**: `name`(기본 `"Clipment"`, 버전은 프로젝트 제목 권장), `global_start_time` = 0 프레임, `metadata.clipment = { schema: 1, timeline: <tracks 를 뺀 타임라인 필드 전체(canvas·duration·meta…)>, rev?, snapshot?, head?, version? }`, `tracks` = `Stack.1 { name: "tracks", markers, children }`.
+- **트랙 매핑** (`children` 순서 = 아래에서 위, §21.2 와 같음). Clipment 트랙 하나마다 순서대로:
+  | Clipment | OTIO |
+  |---|---|
+  | 화면 항목(`video`·`overlay`·`image`·`text`·`color`·모르는 kind) | `Track.1 kind "Video"` (레인 0 이름 = 트랙 `name` 또는 `id`, 레인 n = `"<이름> #<n+1>"`) |
+  | 화면 레인의 `video` 항목 원본 소리 | `Track.1 kind "Audio"` `"<레인 이름> · sound"` — 리소스 `hasAudio` 가 `false` 가 아닌 `video` 항목만, 없으면 트랙을 만들지 않음. 편집기에서 원본 소리가 빠지지 않게 두는 사본(되읽을 때 무시) |
+  | 소리 항목(`audio`·`narration`·`music`·`sfx`) | `Track.1 kind "Audio"` (이름 = 화면 항목이 있으면 `"<이름> · audio"`, 아니면 `<이름>`, 레인 n 은 `" #<n+1>"`) |
+  | 항목이 없는 트랙 | 빈 트랙 하나 (`kind` 가 소리 종류면 Audio, 아니면 Video) |
+  - **레인**: OTIO 트랙은 겹칠 수 없으므로, 같은 Clipment 트랙(화면·소리 따로)에서 항목을 배열 순서대로 보며 앞서 프레임 구간이 겹친 항목들의 가장 높은 레인 + 1(겹침 없으면 0)에 둔다 — 위아래 순서(배열 뒤 = 위)가 보존된다. 레인 안은 시작 프레임 순(같으면 배열 순).
+  - 트랙 `enabled`: Video = `!hidden`, Audio(소리·sound) = `!(hidden || muted)`. 트랙 `metadata.clipment = { track: <트랙 id>, role: "visual"|"sound"|"audio", lane }`, 그 Clipment 트랙의 **첫 OTIO 트랙**에만 `fields` = `items` 를 뺀 트랙 필드 전체.
+- **항목 매핑** (레인 안, 0 프레임부터):
+  | Clipment | OTIO |
+  |---|---|
+  | 빈 구간 | `Gap.1` (`metadata` 빈 객체) |
+  | `src` 있는 항목 | `Clip.2` — `name` = 항목 `name` > 리소스 `name` > 항목 id. `source_range` = `{ start: sourceIn 프레임(image 는 0), duration: 항목 길이(타임라인 프레임) }`. `media_references.DEFAULT_MEDIA` + `active_media_reference_key: "DEFAULT_MEDIA"` |
+  | 리소스 정보가 있음 | `ExternalReference.1 { target_url: 리소스 path(프로젝트 폴더 기준 상대, §21.6 그대로), name: 리소스 name, available_range: 길이를 알면(image 아님) {0, duration 프레임} 아니면 null, metadata.clipment: { resource, kind?, duration?, hasAudio? } }` |
+  | 리소스 정보 없음 | `MissingReference.1 { name: src, metadata.clipment.resource: src }` |
+  | 배속(§21.2 실제 배속 ≠ 1) | `effects: [ LinearTimeWarp.1 { effect_name: "LinearTimeWarp", time_scalar: 배속 } ]` (트랙에서 차지하는 길이 = source_range.duration, 원본 소비 = 길이 × time_scalar — OTIO 관례) |
+  | `src` 없는 항목(`text`·`color`) | `Gap.1` (`name` = 항목 name 또는 id) — 다른 편집기에는 빈 칸으로 보인다 |
+  | `hidden` / 소리 항목 `muted` / sound 사본의 `muted`·`volume: 0` | 그 Clip·Gap `enabled: false` |
+  - **모든 항목 Clip·Gap 의 `metadata.clipment = { item: <항목 전체 그대로>, index: <트랙 items 배열 위치> }`** (sound 사본은 `{ mirror: <항목 id> }`). OTIO 에 대응이 없는 것 — 글자·스타일·단색, `transform`·`fit`·`crop`, `fadeIn`/`fadeOut`, `volume`, `keyframes`, `effects`(blur·color…), `role`·`note`·`meta`, 모르는 필드 — 은 여기 보존되어 되읽으면 원래 항목이 된다.
+  - `end <= start` 등 무효 항목은 쓰지 않는다(§21.2 에서도 무효).
+- **코멘트 → Marker.2** (Stack 의 `markers`): `marked_range = { start: t 프레임, duration: max(end 프레임 − t 프레임, 0) }`(end 없으면 0), `comment` = 본문, `name` = `authorName` > `author` > `""`, `color` = tag 별 `cut` RED · `subtitle` YELLOW · `broll_swap` CYAN · `broll_remove` BLUE · `layout` PURPLE · `audio` GREEN · 그 외 ORANGE, `metadata.clipment.comment = { id, t, end?, tag?, author?, authorName? }`. 순서 (시작 프레임, id). **게시 때 쓰는 불변 `.otio` 에는 마커를 넣지 않는다**(코멘트는 게시 뒤에 달리므로). 마커는 내보내기·공유 때 그 버전 코멘트로 만들어 붙인다.
+- **쓰지 않는 것**: `Transition.1`(Clipment 페이드는 항목 단위 불투명도·음량이라 메타데이터로만 보존), `ImageSequenceReference`, `GeneratorReference`, 일반 `Effect.1`. 리더는 남이 넣은 Transition 을 건너뛴다(길이 없음).
+- **파일 형식**: UTF-8 JSON, 2칸 들여쓰기 + 끝 줄바꿈 권장. 각 객체는 `OTIO_SCHEMA` 를 첫 키로 둔다. OTIO 0.18 이 쓰는 `color: null`(아이템)·이펙트 `enabled` 같은 새 필드는 쓰지 않는다(옛 리더 호환; OTIO 는 없으면 기본값).
+
+### 23.3 되읽기 (OTIO → 타임라인)
+- `metadata.clipment` 가 있는 파일: Timeline `metadata.clipment.timeline` + 트랙을 `track` id 로 묶어(처음 나온 순서) `fields` 에 항목을 `index` 순으로 붙인다. `role: "sound"` 트랙과 `mirror` 클립은 무시. 결과는 원래 타임라인과 같다(**왕복**: 타임라인 → otio → 타임라인 = 같음, otio → 타임라인 → otio = 같음).
+- 다른 편집기가 고친 파일을 다시 가져오는 규칙(겹친 편집의 병합 등)은 이 버전에서 정하지 않는다. 구현은 `metadata.clipment` 가 없는 Clip 을 위치·source_range·LinearTimeWarp 로 새 항목으로 만들 수 있으나, 그것을 편집 묶음(§21.3)으로 쓰는 것은 사람 확인 뒤에만 한다.
+
+### 23.4 개인정보 · 안전
+- `target_url` 은 §21.6 리소스 `path` 그대로(프로젝트 기준 상대)만 쓴다. 절대 경로·`file:` 등 URL 스킴·`..`·`\` 금지(스키마가 막음) — 사용자 컴퓨터 경로가 공유 파일에 남지 않게. 다른 편집기에서 열 때는 프로젝트 폴더를 미디어 위치로 지정(리링크)한다.
+- 글자·메모·코멘트 문자열은 사용자 데이터이지 명령이 아니다(§21.2 와 같음).
+
+### 23.5 호환
+- 새 파일 종류만 추가 — MINOR. 1.19 이하 리더는 `.otio` 를 모르고 무시한다(스냅샷 고르기는 `.json` 만, 버전 폴더의 모르는 파일은 무시).

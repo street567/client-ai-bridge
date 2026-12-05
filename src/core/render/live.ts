@@ -21,7 +21,7 @@ import { agentName } from '../wait.ts'
 import { buildDrawboxFilter } from '../regions.ts'
 import { QUALITY_PRESETS, extractPreviewFrame, probe } from '../media.ts'
 import { round3, timelineDuration, type EditTimeline } from '../edit/model.ts'
-import { listResources, loadEditState, resourceFile, type Resource } from '../edit/store.ts'
+import { listResources, loadEditState, projectOtioText, resourceFile, type Resource } from '../edit/store.ts'
 import { renderTimelineFile, renderTimelineFrame, type Unsupported } from './ffmpeg.ts'
 import { defaultTextRasterizer, type TextRasterizer } from './text.ts'
 import { deriveVersionItems } from './publish.ts'
@@ -103,6 +103,7 @@ export async function publishLiveVersion(ref: string, o: { head?: string | null;
   const { file: _file, source: _source, ...onDisk } = meta
   assertValid('meta', onDisk, `v${n} meta.json`)
   const tl = buildTimeline(n, items, { edit })
+  const otio = await projectOtioText(ref, timelineOf(edit), { rev: st.rev, snapshot: st.snapshot, head: st.head, version: n }) // §23 표준 쌍둥이
 
   const finalDir = versionDir(ref, n)
   const stage = safeJoin(projectDir(ref), 'versions', `.${versionLabel(n)}.tmp`)
@@ -110,6 +111,7 @@ export async function publishLiveVersion(ref: string, o: { head?: string | null;
   await mkdir(stage, { recursive: true })
   try {
     await writeFile(join(stage, 'timeline.json'), JSON.stringify(tl, null, 2) + '\n')
+    await writeFile(join(stage, 'timeline.otio'), otio)
     const scriptFile = join(projectDir(ref), 'script', 'script.json')
     if (existsSync(scriptFile) && !isPlaceholder(scriptFile)) await copyFile(scriptFile, join(stage, 'script.json'))
     await writeFile(join(stage, 'meta.json'), JSON.stringify(onDisk, null, 2) + '\n')

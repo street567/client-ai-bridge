@@ -121,6 +121,8 @@ export interface PublishOptions {
   timeline?: TimelineItem[]
   /** 타임라인(SPEC §21)으로 만든 버전이면 timeline.json 에 함께 적을 edit(그 타임라인 전체)·render(렌더 정보) — 1.17 */
   timelineExtra?: { edit?: Record<string, unknown>; render?: Record<string, unknown> }
+  /** 표준 타임라인 쌍둥이 versions/vNNN/timeline.otio 의 내용을 만드는 함수 (SPEC §23, 1.20 — 버전 번호를 받음). timeline 과 함께만 쓴다 */
+  timelineOtio?: (version: number) => Promise<string>
 }
 
 /** 원본 파일 이름: original.<소스 확장자(소문자)>, 확장자가 없거나 이상하면 mp4 */
@@ -185,6 +187,9 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
       const tl = buildTimeline(n, opts.timeline, opts.timelineExtra)
       const tlTmp = join(stage, '.timeline.json.tmp')
       try { await writeFile(tlTmp, JSON.stringify(tl, null, 2) + '\n'); await rename(tlTmp, join(stage, 'timeline.json')) } catch (e) { await rm(stage, { recursive: true, force: true }); throw e }
+      if (opts.timelineOtio) {
+        try { await writeFile(join(stage, 'timeline.otio'), await opts.timelineOtio(n)) } catch (e) { await rm(stage, { recursive: true, force: true }); throw e }
+      }
     }
     await writeFile(join(stage, 'meta.json'), JSON.stringify(meta, null, 2) + '\n')
     await rename(stage, finalDir) // 폴더째 원자적 공개: 앱은 meta.json 이 있는 완성 폴더만 본다

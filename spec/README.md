@@ -10,7 +10,7 @@
 | `schemas/*.schema.json` | JSON Schema 2020-12 (알려진 필드만 표시, 추가 필드 허용 = 앞방향 호환) |
 | `fixtures/*.json` | 파일 종류별 유효 예시 1개 (추가 유효 예시는 `fixtures/valid/<스키마>.<사례>.json`, 잘못된 예시는 `fixtures/invalid/`) |
 | `validate.sh` | fixtures 를 스키마로 검증 (`bunx ajv-cli`) |
-| `conformance/*.json` | 구현이 같은 결과를 내야 하는 시험 벡터 (1.17: `edit-apply.json` — §21.4 타임라인 계산, 1.18: `live-meta.json` — §22.1 영상 없는 버전 meta 파생, 1.19: `source-order.json` — §21.6 기초 구조 원본 순서) |
+| `conformance/*.json` | 구현이 같은 결과를 내야 하는 시험 벡터 (1.17: `edit-apply.json` — §21.4 타임라인 계산, 1.18: `live-meta.json` — §22.1 영상 없는 버전 meta 파생, 1.19: `source-order.json` — §21.6 기초 구조 원본 순서, 1.20: `otio.json` — §23 표준 타임라인(OTIO) 변환) |
 
 ## 버전 올리는 법
 1. 규칙(SPEC §10): MAJOR 깨짐 / MINOR 추가 / PATCH 문구.

@@ -30,11 +30,12 @@ import editOp from '../../spec/schemas/edit-op.schema.json' with { type: 'json' 
 import editResource from '../../spec/schemas/edit-resource.schema.json' with { type: 'json' }
 import renderer from '../../spec/schemas/renderer.schema.json' with { type: 'json' }
 import exportInfo from '../../spec/schemas/export.schema.json' with { type: 'json' }
+import otio from '../../spec/schemas/otio.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
-  editSnapshot, editOp, editResource, renderer, export: exportInfo,
+  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -95,6 +96,7 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/\.clipment\/status\/[^/]+\.json$/.test(p)) return 'status'
   if (/\/\.clipment\/renderers\/[^/]+\.json$/.test(p)) return 'renderer'
   if (/\/edit\/snapshots\/[^/]+\.json$/.test(p)) return 'editSnapshot'
+  if (/\/edit\/snapshots\/[^/]+\.otio$/.test(p) || /\/versions\/v\d+\/timeline\.otio$/.test(p)) return 'otio'
   if (/\/edit\/ops\/[^/]+\.json$/.test(p)) return 'editOp'
   if (/\/edit\/resources\/[^/]+\.json$/.test(p)) return 'editResource'
   if (/\/\.clipment\/activity\/[^/]+\.jsonl$/.test(p)) return 'activity'

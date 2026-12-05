@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.20.0 — 표준 타임라인 (OpenTimelineIO 쌍둥이 파일)
+- §23 편집 타임라인을 업계 표준 OTIO JSON 으로도 둔다: `versions/vNNN/timeline.otio`(timeline.json 에 edit 가 있는 버전을 게시할 때 같은 stage 에서 함께, 불변) + 선택 `edit/snapshots/<id>.otio`(스냅샷 .json 뒤에, 불변). 편집 원본은 그대로 §21(스냅샷·편집 묶음) — .otio 는 파생 기록, 다빈치 리졸브 직접 가져오기·FCPXML/프리미어는 OTIO 변환 경로.
+- 결정적 변환 규칙: RationalTime(rate = canvas.fps, 없으면 30, 정수 프레임 floor(초×fps+0.5)), 화면 항목 → Video 트랙·소리 항목 → Audio 트랙, 겹치는 항목은 레인(위아래 순서 보존), video 항목 원본 소리는 "· sound" Audio 사본, src → Clip.2 + ExternalReference.1(target_url = 리소스 상대 path)/MissingReference.1, 빈 구간·글자·단색 → Gap.1, 배속 → LinearTimeWarp.1, 숨김·음소거 → enabled false, 코멘트 → Marker.2(tag 색; 게시 파일에는 넣지 않음). OTIO 에 없는 것은 metadata.clipment.item 에 항목 전체 보존(왕복 동일). Transition.1 은 쓰지 않음.
+- 스키마 `otio`(Clipment 가 쓰는 부분의 모양, target_url 은 상대 경로만), 예시 `fixtures/otio.json`, 잘못된 예시 `fixtures/invalid/otio.*`, 시험 벡터 `conformance/otio.json`. MINOR(옛 리더는 .otio 무시).
+
 ## 1.19.0 — 원본 촬영 시각 · 기초 구조 순서
 - §21.6 리소스 선택 필드 `captured`(촬영 시각, ISO 8601, 원본 메타데이터 기준, 모르면 생략). 여러 원본을 한 번에 넣으면 고른 순서대로 `created` 가 엄격히 증가 → 넣은 순서 = (`created`, `id`).
 - §21.6 기초 구조: 타임라인 없는 프로젝트의 첫 스냅샷을 원본으로 만들 때 순서 `captured`(촬영 시간순, 없으면 created 대신, 시점 비교, 동률 id) 또는 `added`(넣은 순서). 영상 트랙 하나에 이어 붙임(사진 3초, 소리만 있는 원본은 소리 트랙). 시험 벡터 `conformance/source-order.json`.
