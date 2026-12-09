@@ -1,5 +1,12 @@
 # 변경 이력
 
+## Unreleased (다음 버전) — 처리 주체는 프로젝트를 만들 때 고정 (계약 1.24, SPEC §25.6·§25.7)
+- **영상 없는 버전 `meta.by: "mac"`**(계약 1.24 §25.2): 맥이 게시한 영상 없는 버전은 맥 기록으로 읽힌다(`by` 가 `phone`·`app` 이 아니면 맥). 기록 판정(`readAiHistory`)도 같은 규칙.
+- **업로드 글 기본 대상 = 영상 비율**(§16, QA BUG-7): `targets.json` 이 없으면 가장 최근 버전 해상도로 세로 쇼츠·릴스 / 가로 유튜브 / 정사각 유튜브·릴스(모르면 쇼츠·릴스). 정해진 대상 `x`(X) 추가.
+- **만들 때 `ai.json` mac 을 가장 먼저**: `initProject`(사람이 승인한 제안 §17 의 실행 = `settleProposals`, 시험·내부 호출)가 `<프로젝트>/ai.json` `{schema:1, aiMode:"mac", set, by:"mac"}` 을 `versions/`·`project.json` 보다 먼저 쓴다(`writeProjectAiOnCreate`, 이미 있으면 보존). 이후 단계가 실패하면 이 파일도 지워 빈 폴더를 남기지 않는다. 이미 있는 프로젝트(1.24 이전)에는 쓰지 않는다 — 앱이 사람의 첫 요청 때 고정한다.
+- 그 뒤 모든 판정(요청 대기·알림·health·isIdle·CLI)은 `ai.json` 만 본다(우선순위는 1.22 그대로: project > workspace > 기록 > auto). lite 워크스페이스 안에서 맥이 만든 프로젝트도 mac 으로 처리한다.
+- 지원 계약 1.24(1.23 §26 프록시는 이 플러그인이 쓰지 않는 파생 파일이라 구현 없음), spec 동기화(clip-review-zero 6c008f7 + 1.24 작업본 — 앱 레포 커밋 후 `scripts/sync-spec.sh` 로 다시 맞출 것). 시험: `test/project-ai-create.test.ts`, 시험 벡터 `conformance/project-ai-create.json`(맥 사례).
+
 ## Unreleased (0.18.0) — 프로젝트 처리 주체 고정 (계약 1.22, SPEC §25)
 - **처리 주체 판정** `projectAiMode`(`src/core/aimode.ts`): 프로젝트 `<프로젝트>/ai.json`(mac|lite) > 워크스페이스 `aiMode`(lite|mac) > 기록(맥 기록 = 영상 버전·user/gemini-lite 가 아닌 답글·via mac 편집 → mac, 라이트 기록 = gemini-lite 답글·편집 → lite, 둘 다면 mac) > auto. 순수 `resolveProjectAiMode`·`historyMode` 는 `spec/conformance/project-ai-mode.json` 통과.
 - **lite 프로젝트 요청은 가져가지 않는다**: `pendingRequests` 가 프로젝트 단위로 판정(워크스페이스 lite 도 같은 경로 — 프로젝트 ai.json mac 이면 워크스페이스 lite 보다 우선)하므로 wait_for_requests·채널/데몬 알림·autoRun·render_timeline·재알림이 모두 건너뜀. health stale 코멘트·데몬 isIdle·CLI requests/watch 도 프로젝트 단위.

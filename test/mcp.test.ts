@@ -134,7 +134,7 @@ describe('mcp server', () => {
       expect(tools).toEqual(['add_comment', 'add_post_target', 'daemon_status', 'get_frame', 'get_posts', 'get_preferences', 'get_thread', 'health', 'index_root', 'list_comments', 'list_projects', 'list_proposals', 'list_versions', 'list_workspaces', 'preview_quality', 'propose_project', 'publish_version', 'reorder_post_targets', 'reply', 'report_progress', 'resource_add', 'resources_list', 'script_get', 'script_set', 'set_preferences', 'timeline_apply', 'timeline_get', 'timeline_init', 'timeline_render', 'upload_version', 'voice_generate', 'wait_for_requests', 'write_post'])
       const lp = text(await c.callTool({ name: 'list_projects', arguments: {} }))
       expect(lp[0].id).toBe('demo')
-      expect(lp[0].aiMode).toEqual({ aiMode: 'auto', source: 'auto' })
+      expect(lp[0].aiMode).toEqual({ aiMode: 'mac', source: 'project' })
       const meta = text(await c.callTool({ name: 'publish_version', arguments: { project: 'demo', video_path: clip, note: 'n' } }))
       expect(meta.version).toBe(1)
 
@@ -147,7 +147,7 @@ describe('mcp server', () => {
       const w = text(await c.callTool({ name: 'wait_for_requests', arguments: { timeout_sec: 3 } }))
       expect(w.requests.map((r: any) => r.id)).toEqual([rid])
       expect(w.requests[0].project).toBe('demo')
-      expect(w.requests[0].aiMode).toEqual({ aiMode: 'mac', source: 'history' }) // 맥이 영상 버전을 게시함 → 기록으로 mac (SPEC §25)
+      expect(w.requests[0].aiMode).toEqual({ aiMode: 'mac', source: 'project' }) // 맥이 영상 버전을 게시함 → 기록으로 mac (SPEC §25)
 
       const fr: any = await c.callTool({ name: 'get_frame', arguments: { project: 'demo', commentId: cid } })
       expect(fr.content[0].type).toBe('image')
@@ -162,7 +162,7 @@ describe('mcp server', () => {
       const rep = text(await c.callTool({ name: 'reply', arguments: { project: 'demo', commentId: cid, text: '반영', status: 'done', fixedIn: 2 } }))
       expect(rep.author).toBe('codex')
       const open = text(await c.callTool({ name: 'list_comments', arguments: { project: 'demo', status: 'open' } }))
-      expect(open).toEqual({ project: 'demo', aiMode: { aiMode: 'mac', source: 'history' }, comments: [] })
+      expect(open).toEqual({ project: 'demo', aiMode: { aiMode: 'mac', source: 'project' }, comments: [] })
       const bad: any = await c.callTool({ name: 'get_thread', arguments: { project: 'demo', commentId: '../../x' } })
       expect(bad.isError).toBe(true)
     } finally {
@@ -199,7 +199,7 @@ describe('mcp server', () => {
   test('업로드 글 도구: get_posts/write_post/add_post_target/reorder_post_targets + write_post 요청 payload', async () => {
     const root = tempRoot()
     await initProject('demo')
-    appWrite(root, 'demo', 'versions/v001/meta.json', { schema: 1, version: 1, label: 'v001', file: 'preview.mp4', duration: 1, fps: 30, width: 1, height: 1, note: '', source: '', created: iso() })
+    appWrite(root, 'demo', 'versions/v001/meta.json', { schema: 1, version: 1, label: 'v001', file: 'preview.mp4', duration: 1, fps: 30, width: 1080, height: 1920, note: '', source: '', created: iso() })
     const c = await connect({ CLIPREV_ROOT: root, CLIPREV_AGENT: 'codex' })
     try {
       const g0 = text(await c.callTool({ name: 'get_posts', arguments: { project: 'demo' } }))

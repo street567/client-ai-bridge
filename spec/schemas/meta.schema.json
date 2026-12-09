@@ -1,7 +1,7 @@
 { "$schema": "https://json-schema.org/draft/2020-12/schema", "title": "versions/vNNN/meta.json", "type": "object", "required": ["version"],
   "properties": { "schema": {"type":"integer"}, "version": {"type":"integer","minimum":1}, "label": {"type":"string"}, "file": {"type":"string"},
     "duration": {"type":"number"}, "fps": {"type":"number"}, "width": {"type":"integer"}, "height": {"type":"integer"},
-    "note": {"type":"string"}, "source": {"type":"string"}, "created": {"type":"string"}, "quality": {"type":"string","enum":["360p","540p","720p","1080p"]},
+    "note": {"type":"string"}, "source": {"type":"string"}, "by": {"type":"string","enum":["phone","app","mac"],"description":"1.23 (§26.4)·1.24: 게시한 쪽. phone = 폰(1.23 빌드는 app 으로 씀), mac. 없으면 맥으로 본다(§25.2)"}, "created": {"type":"string"}, "quality": {"type":"string","enum":["360p","540p","720p","1080p"]},
     "original": { "type": "object", "required": ["file", "bytes"],
       "properties": { "file": {"type":"string"}, "bytes": {"type":"integer","minimum":0}, "width": {"type":"integer"}, "height": {"type":"integer"}, "fps": {"type":"number"}, "duration": {"type":"number"} }, "additionalProperties": true },
     "live": { "type": "object", "description": "1.18 (§22): 영상 없는 버전. 있으면 file·original 없이 timeline.json 의 edit 로 재생한다", "required": ["resources", "bytes"],

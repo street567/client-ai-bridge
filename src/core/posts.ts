@@ -1,4 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs'
+import { readdir } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { assertWorkspaceWritable } from './contract.ts'
 import { atomicWriteReplace, isPlaceholder, readJson } from './fsutil.ts'
@@ -23,9 +24,35 @@ export function assertTargetId(s: unknown): string {
 }
 
 export const KNOWN_TARGET_NAMES: Record<string, string> = {
-  'youtube-shorts': '유튜브 쇼츠', youtube: '유튜브', 'instagram-reels': '인스타 릴스', tiktok: '틱톡',
+  'youtube-shorts': '유튜브 쇼츠', youtube: '유튜브', 'instagram-reels': '인스타 릴스', tiktok: '틱톡', x: 'X',
 }
 export const DEFAULT_TARGET_IDS = ['youtube-shorts', 'instagram-reels'] as const
+
+/** 영상 비율 (계약 1.24 §16: targets.json 이 없을 때의 기본 대상을 고른다) */
+export type PostAspect = 'portrait' | 'landscape' | 'square'
+export function postAspectOf(width: unknown, height: unknown): PostAspect | null {
+  if (typeof width !== 'number' || typeof height !== 'number' || !(width > 0) || !(height > 0)) return null
+  return height > width ? 'portrait' : width > height ? 'landscape' : 'square'
+}
+/** 세로 → 쇼츠·릴스, 가로 → 유튜브(롱폼), 정사각 → 유튜브·릴스, 모름 → 쇼츠·릴스 */
+export function defaultTargetIdsFor(aspect: PostAspect | null): readonly string[] {
+  switch (aspect) {
+    case 'landscape': return ['youtube']
+    case 'square': return ['youtube', 'instagram-reels']
+    default: return DEFAULT_TARGET_IDS
+  }
+}
+/** 가장 최근 버전 meta 의 해상도로 본 비율 (없으면 null) */
+export async function projectAspect(projectDir: string): Promise<PostAspect | null> {
+  const names = await readdir(join(projectDir, 'versions')).catch(() => [] as string[])
+  const nums = names.map(n => /^v(\d{3})$/.exec(n)).filter((m): m is RegExpExecArray => !!m).map(m => Number(m[1])).sort((a, b) => b - a)
+  for (const n of nums) {
+    const j = await readJson(join(projectDir, 'versions', `v${String(n).padStart(3, '0')}`, 'meta.json'))
+    const a = postAspectOf(j?.width, j?.height)
+    if (a) return a
+  }
+  return null
+}
 export const POST_LANGUAGES = ['en', 'ko'] as const
 export type PostLanguage = (typeof POST_LANGUAGES)[number]
 export const POST_FIELDS = ['title', 'body', 'tags', 'scenes'] as const
@@ -177,7 +204,7 @@ export async function readTargets(projectDir: string): Promise<TargetsInfo> {
   const raw = await readRaw(projectDir, ['.clipment', 'posts'], 'targets.json')
   const entries = parseTargets(raw.json)
   if (!entries) {
-    const d = DEFAULT_TARGET_IDS.map(id => ({ id }) as TargetEntry)
+    const d = defaultTargetIdsFor(await projectAspect(projectDir)).map(id => ({ id }) as TargetEntry)
     return { source: 'default', entries: d, all: d.map(viewOf), targets: d.map(viewOf), file }
   }
   const all = entries.map(viewOf)

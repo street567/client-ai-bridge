@@ -1,0 +1,77 @@
+{
+ "description": "SPEC §25.6 (1.24) 프로젝트를 만들 때 ai.json 처리 주체. creator: phone-lite(폰 새 영상·라이트 흐름) | mac(승인된 제안으로 맥이 만듦·앱 [+] 맥 프롬프트) | phone-other(폰의 그 밖 생성 경로). workspace = workspace.json aiMode(없으면 null). expected = 만드는 쪽이 가장 먼저 쓰는 <프로젝트>/ai.json 의 aiMode (by 는 폰 = app, 맥 = mac).",
+ "cases": [
+  {
+   "name": "폰 새 영상·라이트 흐름은 항상 lite (워크스페이스 None)",
+   "creator": "phone-lite",
+   "workspace": null,
+   "expected": "lite"
+  },
+  {
+   "name": "맥이 만들면 항상 mac (워크스페이스 None)",
+   "creator": "mac",
+   "workspace": null,
+   "expected": "mac"
+  },
+  {
+   "name": "폰 새 영상·라이트 흐름은 항상 lite (워크스페이스 auto)",
+   "creator": "phone-lite",
+   "workspace": "auto",
+   "expected": "lite"
+  },
+  {
+   "name": "맥이 만들면 항상 mac (워크스페이스 auto)",
+   "creator": "mac",
+   "workspace": "auto",
+   "expected": "mac"
+  },
+  {
+   "name": "폰 새 영상·라이트 흐름은 항상 lite (워크스페이스 lite)",
+   "creator": "phone-lite",
+   "workspace": "lite",
+   "expected": "lite"
+  },
+  {
+   "name": "맥이 만들면 항상 mac (워크스페이스 lite)",
+   "creator": "mac",
+   "workspace": "lite",
+   "expected": "mac"
+  },
+  {
+   "name": "폰 새 영상·라이트 흐름은 항상 lite (워크스페이스 mac)",
+   "creator": "phone-lite",
+   "workspace": "mac",
+   "expected": "lite"
+  },
+  {
+   "name": "맥이 만들면 항상 mac (워크스페이스 mac)",
+   "creator": "mac",
+   "workspace": "mac",
+   "expected": "mac"
+  },
+  {
+   "name": "폰의 그 밖 경로 + 워크스페이스 없음 → lite",
+   "creator": "phone-other",
+   "workspace": null,
+   "expected": "lite"
+  },
+  {
+   "name": "폰의 그 밖 경로 + auto → lite (만드는 쪽 = 폰)",
+   "creator": "phone-other",
+   "workspace": "auto",
+   "expected": "lite"
+  },
+  {
+   "name": "폰의 그 밖 경로 + lite → lite",
+   "creator": "phone-other",
+   "workspace": "lite",
+   "expected": "lite"
+  },
+  {
+   "name": "폰의 그 밖 경로 + mac → mac (워크스페이스 값)",
+   "creator": "phone-other",
+   "workspace": "mac",
+   "expected": "mac"
+  }
+ ]
+}

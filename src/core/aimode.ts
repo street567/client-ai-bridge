@@ -1,9 +1,10 @@
 // 라이트 모드 · 처리 주체 (SPEC §24, 계약 1.21): workspace.json 의 aiMode (auto | lite | mac).
 // lite 워크스페이스의 요청은 맥이 가져가지 않는다 — 대기·채널 알림·재알림·자동 처리·미처리 집계에서 모두 뺀다(옛 앱이 써도).
 // 맥은 aiMode 를 바꾸지 않는다(사람이 앱에서 정함). 판단 시점은 맥이 읽는 때.
+import { existsSync } from 'node:fs'
 import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { atomicWriteReplace, isPlaceholder, readJson } from './fsutil.ts'
+import { atomicWriteReplace, isPlaceholder, readJson, writeJsonNew } from './fsutil.ts'
 import { resolveProject, ValidationError } from './paths.ts'
 import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
@@ -58,7 +59,7 @@ export function pickProcessor(aiMode: unknown, statuses: readonly StatusLike[], 
 export type AiSource = 'project' | 'workspace' | 'history' | 'auto'
 export interface ResolvedAiMode { aiMode: AiMode; source: AiSource; macHandlesRequests: boolean }
 export interface AiHistory {
-  versions?: readonly { file?: unknown; live?: unknown }[]
+  versions?: readonly { file?: unknown; live?: unknown; by?: unknown }[]
   replies?: readonly { author?: unknown; kind?: unknown }[]
   edits?: readonly { author?: unknown; via?: unknown }[]
 }
@@ -67,9 +68,12 @@ export const AI_SOURCE_LABEL: Record<AiSource, string> = { project: '프로젝�
 
 const fixed = (v: unknown): 'mac' | 'lite' | null => (v === 'mac' || v === 'lite' ? v : null)
 
-/** 맥 기록 = 영상 버전(file 있고 live 없음) · user/gemini-lite 가 아닌 답글 · via mac 편집. 라이트 기록 = gemini-lite 답글·편집 */
+/** 폰이 게시한 버전 표시 (계약 1.24: by "phone", 1.23 빌드는 "app"). by 가 없으면 폰이 아니다 */
+const PHONE_BY = new Set(['phone', 'app'])
+
+/** 맥 기록 = 영상 버전(file 있고 live 없음) · 폰이 게시하지 않은 영상 없는 버전(live 있고 by 가 phone/app 아님) · user/gemini-lite 가 아닌 답글 · via mac 편집. 라이트 기록 = gemini-lite 답글·편집 */
 export function historyMode(h: AiHistory): 'mac' | 'lite' | null {
-  const mac = (h.versions ?? []).some(v => typeof v.file === 'string' && v.file !== '' && !v.live)
+  const mac = (h.versions ?? []).some(v => (typeof v.file === 'string' && v.file !== '' && !v.live) || (!!v.live && !PHONE_BY.has(String(v.by ?? ''))))
     || (h.replies ?? []).some(r => typeof r.author === 'string' && r.author !== '' && r.author !== 'user' && r.author !== LITE_AGENT)
     || (h.edits ?? []).some(e => e.via === 'mac')
   if (mac) return 'mac'
@@ -102,11 +106,11 @@ async function jsonFiles(dir: string): Promise<string[]> {
 
 /** 프로젝트 기록 (버전 meta·답글·편집 묶음·스냅샷의 작성자). 맥 기록을 찾으면 거기서 멈춘다 */
 export async function readAiHistory(projectDirPath: string): Promise<AiHistory> {
-  const versions: { file?: unknown; live?: unknown }[] = []
+  const versions: { file?: unknown; live?: unknown; by?: unknown }[] = []
   for (const v of await readdirSafe(join(projectDirPath, 'versions'))) {
     if (!/^v\d{3,}$/.test(v)) continue
     const m = await readJson(join(projectDirPath, 'versions', v, 'meta.json'))
-    if (m) versions.push({ file: m.file, live: m.live })
+    if (m) versions.push({ file: m.file, live: m.live, by: m.by })
   }
   if (historyMode({ versions }) === 'mac') return { versions }
   const replies: { author?: unknown; kind?: unknown }[] = []
@@ -127,6 +131,18 @@ export async function projectAiMode(ref: string): Promise<ResolvedAiMode> {
   const [p, w] = await Promise.all([readProjectAiFile(r.dir), readWorkspaceAiMode(r.workspace.path)])
   if (p || w !== 'auto') return resolveProjectAiMode(p, w, {})
   return resolveProjectAiMode(null, w, await readAiHistory(r.dir))
+}
+
+/**
+ * 프로젝트를 만들 때 ai.json 을 가장 먼저 쓴다 (SPEC §25.6, 계약 1.24) — 맥이 만든(사람이 승인한 제안) 프로젝트는 mac 으로 고정.
+ * 이미 있으면 건드리지 않는다(반쯤 만들어진 폴더 재시도·사람이 정한 값 보존). 스키마 검증은 writeJsonNew 가 한다.
+ * 만든 쪽이 `initProject` 하나뿐이라 다른 경로에서 쓰지 않는다 (AI 가 임의로 쓰는 도구는 없음).
+ */
+export async function writeProjectAiOnCreate(projectDirPath: string, mode: 'mac' | 'lite' = 'mac'): Promise<boolean> {
+  const file = join(projectDirPath, PROJECT_AI_FILE)
+  if (existsSync(file)) return false
+  await writeJsonNew(file, { schema: 1, aiMode: mode, set: new Date().toISOString(), by: 'mac' })
+  return true
 }
 
 /**

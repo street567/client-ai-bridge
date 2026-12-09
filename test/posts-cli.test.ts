@@ -15,7 +15,7 @@ describe('CLI posts', () => {
   test('post-write / posts / post-targets', async () => {
     const root = tempRoot()
     await initProject('demo')
-    appWrite(root, 'demo', 'versions/v001/meta.json', { schema: 1, version: 1, label: 'v001', file: 'preview.mp4', duration: 1, fps: 30, width: 1, height: 1, note: '', source: '', created: iso() })
+    appWrite(root, 'demo', 'versions/v001/meta.json', { schema: 1, version: 1, label: 'v001', file: 'preview.mp4', duration: 1, fps: 30, width: 1080, height: 1920, note: '', source: '', created: iso() })
     const w = run(root, 'post-write', 'demo', 'youtube-shorts', '--version', '1', '--title', 'Hello', '--body', 'Line', '--tags', '#a,b', '--scenes', '[{"t":2,"text":"x"},{"t":0,"text":"y"}]', '--extras', '[{"id":"pin","text":"P"}]', '--json')
     expect(w.code).toBe(0)
     const f = JSON.parse(readFileSync(join(root, 'demo/.clipment/posts/youtube-shorts/ai.json'), 'utf8'))

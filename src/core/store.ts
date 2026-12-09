@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   assertId, assertSlug, assertVersionNum, commentsDir, isId, isSlug, isVersionNum, locksDir, progressDir,
@@ -34,17 +34,31 @@ const inList = <T extends string>(list: readonly T[], v: unknown): v is T => typ
 
 // ---------- 프로젝트 ----------
 
-export async function initProject(ref: string, title?: string): Promise<Project> {
+/**
+ * 프로젝트를 만든다 (맥이 만드는 유일한 경로 = 사람이 승인한 제안 §17 의 실행, 시험·내부 호출).
+ * 계약 1.24 §25.6: **다른 어떤 파일보다 먼저** `<프로젝트>/ai.json` `{aiMode:"mac", by:"mac"}` 을 쓴다 — 처리 주체는 만들 때 고정된다.
+ * 쓰기 실패면 프로젝트를 만들지 않는다. trace 는 시험용(쓰는 순서 기록).
+ */
+export async function initProject(ref: string, title?: string, o: { trace?: (step: string) => void } = {}): Promise<Project> {
   const { slug, dir, workspace } = resolveProject(ref, { allowMissing: true })
   await assertWorkspaceWritable(workspace.path)
   const file = join(dir, 'project.json')
   const existing = await readJson(file)
   if (existing) return normalizeProject(slug, existing)
   const p: Project = { schema: 1, id: slug, title: title ?? slug, created: nowIso() }
-  const { ensureWorkspaceJson } = await import('./workspaces.ts')
-  await ensureWorkspaceJson(workspace.path)
-  await mkdir(join(dir, 'versions'), { recursive: true })
-  await writeJsonNew(file, p)
+  const { writeProjectAiOnCreate, PROJECT_AI_FILE } = await import('./aimode.ts')
+  const createdAi = await writeProjectAiOnCreate(dir, 'mac') // 가장 먼저
+  o.trace?.('ai.json')
+  try {
+    const { ensureWorkspaceJson } = await import('./workspaces.ts')
+    await ensureWorkspaceJson(workspace.path)
+    await mkdir(join(dir, 'versions'), { recursive: true })
+    await writeJsonNew(file, p)
+  } catch (e) {
+    if (createdAi) await rm(join(dir, PROJECT_AI_FILE), { force: true }) // 빈 폴더에 고정 파일만 남기지 않는다
+    throw e
+  }
+  o.trace?.('project.json')
   return p
 }
 

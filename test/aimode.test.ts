@@ -1,7 +1,7 @@
 // 라이트 모드 · 처리 주체 (SPEC §24, 계약 1.21): workspace.json aiMode=lite 면 맥은 그 워크스페이스 요청을 가져가지 않는다
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -31,8 +31,13 @@ const setMode = (mode?: string) => {
   if (mode === undefined) delete cur.aiMode; else cur.aiMode = mode
   writeFileSync(f, JSON.stringify(cur))
 }
+/** 1.24 이전에 만든 프로젝트처럼 ai.json 이 없는 프로젝트 (initProject 는 이제 mac 으로 고정해 만든다) */
+async function initLegacy(ref: string) {
+  await initProject(ref)
+  rmSync(join(root, ref, 'ai.json'), { force: true })
+}
 async function withRequest(created = iso(-11 * 60), type = 'apply_feedback') {
-  await initProject('demo')
+  await initLegacy('demo')
   const id = uid()
   appWrite(root, 'demo', `requests/${id}.json`, { schema: 1, type, version: 1, commentIds: null, agent: '', message: '', created })
   return id
@@ -102,7 +107,7 @@ describe('lite 워크스페이스: 맥은 요청을 가져가지 않는다', () 
   })
 
   test('워크스페이스 목록·CLI 에 처리 모드 표시', async () => {
-    await initProject('demo')
+    await initLegacy('demo')
     setMode('lite')
     expect((await workspaceStatuses())[0]).toMatchObject({ aiMode: 'lite' })
     const env = { ...process.env }
@@ -125,7 +130,7 @@ describe('SPEC §25.2 프로젝트 처리 주체 시험 벡터 (spec/conformance
     })
   }
   test('기록: 영상 없는 버전·사람 답글만이면 기록 없음', () => {
-    expect(historyMode({ versions: [{ file: '', live: { rev: 0 } }], replies: [{ author: 'user' }] })).toBeNull()
+    expect(historyMode({ versions: [{ file: '', live: { rev: 0 }, by: 'phone' }], replies: [{ author: 'user' }] })).toBeNull()
   })
 })
 
@@ -161,7 +166,7 @@ describe('프로젝트 ai.json · 기록 (파일)', () => {
     expect(await d.isIdle()).toBe(true)
   })
   test('사람용 CLI: clipment ai 고정·해제(by mac, 스키마 검증), projects 에 모드 열', async () => {
-    await initProject('demo')
+    await initLegacy('demo')
     const cli = (...a: string[]) => spawnSync('bun', [join(import.meta.dir, '../src/cli.ts'), ...a], { env: { ...process.env }, encoding: 'utf8' })
     let out = cli('ai', 'demo', 'lite', '--json')
     expect(JSON.parse(out.stdout)).toEqual({ aiMode: 'lite', source: 'project', macHandlesRequests: false })
