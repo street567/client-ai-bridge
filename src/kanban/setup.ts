@@ -1,6 +1,6 @@
 // 칸반 설정/상태 (MCP 도구 kanban_setup·kanban_status 와 CLI `kanban setup|status` 가 같이 쓴다).
 // 설정이 없는 세션에서도 동작해야 하므로 보드 세션·hook 상태에 의존하지 않는다.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from '../core/nfs.ts'
 import { dirname, join, resolve } from 'node:path'
 import { configPath, expandHome, loadAllConfig, normalizeWorkspaces, routeWorkspace, type Workspace } from './config.ts'
 import { resolveMachineName, sanitizeLabel, type MachineSource } from './core/lane.ts'

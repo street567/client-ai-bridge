@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from '../core/nfs.ts'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { currentPlatform, defaultClipmentHome } from '../core/platform.ts'

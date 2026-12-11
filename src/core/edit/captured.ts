@@ -1,7 +1,7 @@
 // 원본 촬영 시각 (SPEC §21.6 captured, 1.19): 원본 메타데이터에서만 읽는다. 모르면 undefined — 파일 수정·생성 시각은 쓰지 않는다(지어내지 않음).
 // 영상·소리: ffprobe 태그 com.apple.quicktime.creationdate → format creation_time → stream creation_time
 // 사진: EXIF DateTimeOriginal(+ OffsetTimeOriginal, 없으면 이 컴퓨터 시간대 — 폰과 같은 규칙). exiftool 이 있으면 그것, 없으면 맥 ImageIO(osascript JXA)
-import { existsSync } from 'node:fs'
+import { existsSync } from '../nfs.ts'
 import { bin, run } from '../media.ts'
 import { whichBin } from '../platform.ts'
 

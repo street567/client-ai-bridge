@@ -4,7 +4,7 @@
 // - exportVersion: 버전에 고정된 edit 를 렌더 → versions/vNNN/exports/<id>.mp4 + <id>.json (영상 먼저, 정보 나중)
 // - extractFrame: 영상 없는 버전이면 그 시각 한 프레임만 합성(전체 렌더 금지), 아니면 preview.mp4 에서
 import { randomUUID } from 'node:crypto'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, statSync } from '../nfs.ts'
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

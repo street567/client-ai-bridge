@@ -1,5 +1,5 @@
 // 이 플러그인의 버전 (package.json). now.json 의 pluginVersion 에 쓴다(SPEC 1.4 §18.5). 내장 모듈만.
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../../core/nfs.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 

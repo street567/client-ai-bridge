@@ -2,7 +2,7 @@
 //  - 살아 있는 세션 = now.json 이 ended 가 아니고 aliveAt 이 2분 안
 //  - 요청은 .taken.json 을 배타 생성한 세션 하나가 맡는다. 우선순위: (a) 카드 주인(세션·레인) > (b) 같은 컴퓨터·같은 프로젝트 폴더 이름 > (c) 아무 세션
 //  - 의견 전달은 항상 receipt 의 배타 생성이 정한다 → 어떤 경로로도 두 번 전달되지 않는다.
-import { existsSync } from 'node:fs'
+import { existsSync } from '../../core/nfs.ts'
 import { join } from 'node:path'
 import type { Config } from '../config.ts'
 import { closeAnswered, type Ctx } from './board.ts'

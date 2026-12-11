@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from '../core/nfs.ts'
 import { spawnSync } from 'node:child_process'
 import { dirname } from 'node:path'
 

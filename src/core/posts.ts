@@ -1,11 +1,11 @@
-import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync, statSync } from './nfs.ts'
 import { join, sep } from 'node:path'
 import { assertWorkspaceWritable } from './contract.ts'
 import { atomicWriteReplace, isPlaceholder, readJson } from './fsutil.ts'
 import { isId, resolveProject, ValidationError, versionDir } from './paths.ts'
 import { assertUnlocked } from './store.ts'
 import { getUploadInfo } from './upload.ts'
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import type { Request } from './types.ts'
 import { logProjectActivity } from './activity.ts'
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from '../core/nfs.ts'
 import { dirname } from 'node:path'
 import { AUTO_RUNS, type AutoRun } from './autorun.ts'
 import { TTS_ENGINES } from '../core/tts.ts'

@@ -1,5 +1,10 @@
 # 변경 이력
 
+## Unreleased — 메모리 누수 수정
+- **누수 원인 제거** `src/core/nfs.ts`: Bun 1.3.12 는 동기 fs 함수에 한글 등 비ASCII 문자열 경로를 주면 호출마다 네이티브 메모리를 잃는다. 워크스페이스가 `내 드라이브` 아래면 채널 서버가 시간당 약 200MB 씩 커졌다. 경로를 Buffer 로 넘기는 겉싸개로 `src/` 의 동기 fs 호출을 모두 바꿈(릴레이는 홈 폴더의 설정·상태만 읽어 제외).
+- **메모리 안전장치**: 채널 서버가 5분마다 실제 사용량을 보고 400MB 를 넘으면 한가할 때, 1000MB 를 넘으면 바로 스스로 다시 시작(릴레이가 이어받음).
+- 데몬의 200MB 한도는 RSS 로 재서 압축·스왑된 메모리를 놓쳤다 → phys_footprint 로 잼(`src/core/footprint.ts`).
+
 ## Unreleased (0.18.0) — 프로젝트 처리 주체 고정 (계약 1.22, SPEC §25)
 - **처리 주체 판정** `projectAiMode`(`src/core/aimode.ts`): 프로젝트 `<프로젝트>/ai.json`(mac|lite) > 워크스페이스 `aiMode`(lite|mac) > 기록(맥 기록 = 영상 버전·user/gemini-lite 가 아닌 답글·via mac 편집 → mac, 라이트 기록 = gemini-lite 답글·편집 → lite, 둘 다면 mac) > auto. 순수 `resolveProjectAiMode`·`historyMode` 는 `spec/conformance/project-ai-mode.json` 통과.
 - **lite 프로젝트 요청은 가져가지 않는다**: `pendingRequests` 가 프로젝트 단위로 판정(워크스페이스 lite 도 같은 경로 — 프로젝트 ai.json mac 이면 워크스페이스 lite 보다 우선)하므로 wait_for_requests·채널/데몬 알림·autoRun·render_timeline·재알림이 모두 건너뜀. health stale 코멘트·데몬 isIdle·CLI requests/watch 도 프로젝트 단위.

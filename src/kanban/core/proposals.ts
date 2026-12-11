@@ -1,6 +1,6 @@
 // 구조 변경 제안 (SPEC 1.4 §18.2). 세션은 제안만 쓰고(createProposal), 맥은 폰이 승인한 것만 실행한다(executeApproved).
 // 내장 모듈만. 모든 쓰기는 Store 를 지나므로 범위·스키마·활동 기록이 같이 적용된다.
-import { existsSync, renameSync } from 'node:fs'
+import { existsSync, renameSync } from '../../core/nfs.ts'
 import { join } from 'node:path'
 import { iso, ensureDir } from './fs.ts'
 import { newId } from './ids.ts'

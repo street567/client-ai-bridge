@@ -1,6 +1,6 @@
 // AI 활동 기록 (SPEC 1.4 §18.3): boards/<b>/activity/<컴퓨터>.jsonl, 그 컴퓨터만 줄 끝에 덧붙인다. 내장 모듈만.
 import { createHash } from 'node:crypto'
-import { appendFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, readFileSync } from '../../core/nfs.ts'
 import { join } from 'node:path'
 import { iso } from './fs.ts'
 import { clean } from './redact.ts'

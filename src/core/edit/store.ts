@@ -1,7 +1,8 @@
 // 편집 타임라인 파일 (SPEC §21): <프로젝트>/edit/{snapshots,ops,resources}/ — 모두 불변 파일, 누구나 씀.
 // 맥은 쓰기 전에 스키마로 검증하고(§18), 폰이 쓴 파일은 관대하게 읽되 스키마에 안 맞으면 그 파일만 무시한다.
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
+import { createReadStream } from 'node:fs'
+import { existsSync, realpathSync, statSync } from '../nfs.ts'
 import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import { isId, projectDir, resolveProject, safeJoin, ValidationError } from '../paths.ts'

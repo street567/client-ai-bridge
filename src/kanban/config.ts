@@ -1,5 +1,5 @@
 // 설정: ~/.config/agent-kanban/config.json (AGENT_KANBAN_CONFIG 로 교체). 내장 모듈만 사용(hook·monitor 가 node_modules 없이 돌아야 함).
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../core/nfs.ts'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { sanitizeLabel } from './core/lane.ts'

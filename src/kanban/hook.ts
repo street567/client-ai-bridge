@@ -3,7 +3,8 @@
 // 내장 모듈만 사용(node_modules 없이도 동작).
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs'
+import { closeSync, fstatSync, readSync } from 'node:fs'
+import { openSync, readFileSync } from '../core/nfs.ts'
 import { basename } from 'node:path'
 import { loadConfig, pathAllowed, type Config } from './config.ts'
 import { formatSessionStart, formatStop, normalizeInput, resolveAgent } from './core/agent.ts'

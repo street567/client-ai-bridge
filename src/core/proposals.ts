@@ -4,7 +4,7 @@
 //   <워크스페이스>/.clipment/proposals/<id>.handled.json    처리   (맥만 씀, 불변)
 // 이 파일의 `executeApproved` 가 프로젝트를 만드는 유일한 경로다 (CLI·MCP 는 initProject 를 부르지 않는다 — test/proposals.test.ts 가 검사).
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertWorkspaceWritable, readWorkspaceContract } from './contract.ts'

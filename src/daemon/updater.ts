@@ -1,7 +1,8 @@
 // 데몬 업데이터: GitHub 최신 릴리스를 확인하고, 알림만 하거나(기본) autoUpdate 가 켜져 있으면
 // 임시 폴더에 스테이징 → 스모크 테스트 → (한가할 때) 관리형 git 클론에 적용한다.
 // 외부에서 온 값(태그·URL 등)은 전부 argv 로만 넘긴다 (셸 문자열 없음). 주입 가능: fetch/runner/시계/알림.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '../core/nfs.ts'
 import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import {

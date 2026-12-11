@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import { rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { isPlaceholder, materialize } from './fsutil.ts'

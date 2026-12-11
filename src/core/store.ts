@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {

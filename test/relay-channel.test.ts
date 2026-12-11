@@ -81,3 +81,21 @@ describe('채널 푸시 + 스왑 (실제 server.ts)', () => {
   })
 })
 void tmp
+
+describe('메모리 안전장치 (실제 server.ts)', () => {
+  test('한도를 넘으면 서버만 다시 뜨고, 세션은 이어지며 같은 요청을 다시 푸시하지 않는다', async () => {
+    const sb = sandbox(false, { CLIPMENT_SERVER_MEM_SOFT_MB: '1', CLIPMENT_SERVER_MEM_CHECK_MS: '5000' })
+    const root = join(sb.base, 'ws'); mkdirSync(root, { recursive: true })
+    process.env.CLIPREV_ROOT = root; process.env.CLIPREV_CONFIG = join(sb.base, 'cfg.json'); process.env.CLIPMENT_HOME = sb.home
+    await initProject('demo')
+    const s = channel(sb)
+    await s.init()
+    const a = uid(); appWrite(root, 'demo', `requests/${a}.json`, { schema: 1, type: 'apply_feedback', version: 1, commentIds: null, agent: 'claude', created: iso() })
+    await s.until(() => idsOf(s).includes(a), 8000, 'A 푸시')
+    await s.until(() => s.stderr.includes('재시작 완료'), 15000, '재시작')
+    expect(s.stderr).toContain('서버를 다시 시작합니다')
+    expect((await s.tools()).length).toBeGreaterThan(5)
+    await sleep(2500)
+    expect(idsOf(s)).toEqual([a])
+  }, 30000)
+})
