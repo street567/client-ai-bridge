@@ -54,3 +54,14 @@ test('footprint: 양수, 한도 판정', () => {
   expect(shouldRestart(500, false, 400, 1000)).toBe(true)
   expect(shouldRestart(1100, true, 400, 1000)).toBe(true)
 })
+
+test('데스크톱 확장 번들(Node)에 bun: 모듈이 정적으로 들어가지 않는다', async () => {
+  const out = await Bun.build({ entrypoints: [join(import.meta.dir, '../src/server.ts')], target: 'node' })
+  expect(out.success).toBe(true)
+  expect((await out.outputs[0]!.text()).match(/from\s*["']bun:[^"']*["']|import\s*["']bun:/g)).toBeNull()
+})
+
+test.if(process.platform === 'darwin')('맥에서는 RSS 가 아니라 phys_footprint 를 읽는다', () => {
+  const top = Number(Bun.spawnSync(['footprint', '-p', String(process.pid), '-f', 'bytes']).stdout.toString().match(/phys_footprint: (\d+)/)?.[1] ?? 0) / 1048576
+  if (top) expect(Math.abs(footprintMB() - top)).toBeLessThan(30)
+})

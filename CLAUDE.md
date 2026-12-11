@@ -39,6 +39,7 @@ claude plugin validate .
 - 라이트 모드(0.17.0, 계약 1.21, SPEC §24): `src/core/aimode.ts` — workspace.json `aiMode`(auto|lite|mac). lite 워크스페이스 요청은 `pendingRequests`(wait.ts)에서 빼므로 대기·채널·데몬 알림·autoRun·unclaimed 가 모두 건너뜀, health stale 코멘트·데몬 isIdle·CLI requests/watch 도 제외. 맥은 aiMode 를 쓰지 않음(앱이 정함). 처리 주체 규칙 `pickProcessor` 는 `spec/conformance/ai-mode.json` 과 같아야 함
 - 프로젝트 처리 주체(0.18.0, 계약 1.22, SPEC §25): `aimode.ts` `projectAiMode`(ai.json > 워크스페이스 > 기록 > auto, 순수 `resolveProjectAiMode` 는 `spec/conformance/project-ai-mode.json` 과 같아야 함) — 요청 제외·health·isIdle·CLI 는 모두 프로젝트 단위로 판정. `<프로젝트>/ai.json` 은 사람만(CLI `clipment ai`, by mac), AI 도구로 노출 금지. list_comments 결과는 `{project, aiMode, comments}`
 - 만들 때 고정(계약 1.24, SPEC §25.6): `store.ts` `initProject` 가 `ai.json` mac(by mac)을 **가장 먼저** 쓴다(`aimode.ts` `writeProjectAiOnCreate`; 실패하면 정리). 맥이 프로젝트를 만드는 경로는 승인된 제안 실행(`proposals.ts executeApproved`)뿐. `ai.json` 이 있으면 맥 상태·원격 설정과 무관하게 그 값만 본다. 옛 프로젝트에는 쓰지 않음(앱이 첫 요청 때). 시험에서 1.24 이전 프로젝트가 필요하면 initProject 뒤 `ai.json` 을 지운다(`test/aimode.test.ts initLegacy`)
+- 파일 접근(0.18.1): 동기 fs 함수는 `node:fs` 가 아니라 `src/core/nfs.ts` 에서 가져온다(Bun 1.3.12 가 한글 문자열 경로에서 메모리를 잃음, `test/nfs.test.ts` 가 검사). 메모리는 RSS 가 아니라 `src/core/footprint.ts` 로 잰다. `server.ts` 는 Node 로도 번들되므로 `bun:*` 를 정적으로 import 하지 않는다
 - 릴리스: 태그 `vX.Y.Z` 와 package.json·plugin.json·marketplace.json 버전이 같아야 함 (`releases/latest` 가 업데이터의 기준)
 - 영상·node_modules 커밋 금지
 - 커밋은 경로 지정: `git commit -m "…" -- <paths>`
