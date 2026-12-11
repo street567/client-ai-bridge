@@ -1,7 +1,7 @@
 // 불변 쓰기·배타적 만들기·now.json 교체 (SPEC §1). 내장 모듈만.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from '../../core/nfs.ts'
 import { basename, dirname, join } from 'node:path'
 import { ID_RE } from './ids.ts'
 

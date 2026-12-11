@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // kanban CLI: init · status · board · member · label · agent · doctor · probe · upload-probe · prune · machine · merge-lanes
 import { spawnSync } from 'node:child_process'
-import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync } from 'node:fs'
+import { constants } from 'node:fs'
+import { accessSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync } from '../core/nfs.ts'
 import { dirname, join } from 'node:path'
 import { configPath, DEFAULT_ROOT, expandHome, loadConfig, type Config } from './config.ts'
 import { resolveAgent } from './core/agent.ts'

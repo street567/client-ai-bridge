@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, writeFileSync } from '../core/nfs.ts'
 import { dirname, join, resolve } from 'node:path'
 import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
@@ -14,6 +15,7 @@ import { platformNotifier, planNotifications, type Notifier } from './notify.ts'
 import { ChildTracker, makeRunner, type Runner } from './runner.ts'
 import { buildHealthReport, newHealthNotifyState, planHealthNotifications } from './health.ts'
 import { clipmentHome, lockPath, logPath, Logger, statePath, TtlCache } from './util.ts'
+import { footprintMB } from '../core/footprint.ts'
 import { Updater, type UpdaterDeps } from './updater.ts'
 
 export const RSS_LIMIT_MB = 200
@@ -459,10 +461,10 @@ export class Daemon {
   }
 
   checkRss(limitMB = RSS_LIMIT_MB): boolean {
-    const mb = process.memoryUsage.rss() / 1048576
-    this.log.log('info', 'RSS 점검', { rssMB: Math.round(mb) })
+    const mb = footprintMB() // RSS 는 압축·스왑된 메모리를 빼고 세서 누수를 놓친다
+    this.log.log('info', '메모리 점검', { footprintMB: Math.round(mb) })
     if (mb > limitMB) {
-      this.log.log('warn', `RSS ${Math.round(mb)}MB > ${limitMB}MB — 정상 종료 후 재시작`)
+      this.log.log('warn', `메모리 ${Math.round(mb)}MB > ${limitMB}MB — 정상 종료 후 재시작`)
       this.exitCode = EXIT_RSS_RESTART
       this.stop()
       return true

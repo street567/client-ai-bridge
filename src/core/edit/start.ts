@@ -2,7 +2,7 @@
 // 2026-12: 폰은 직접 편집하지 않으므로(코멘트만) 타임라인은 AI 가 시작한다.
 // - 최신 버전 timeline.json 에 edit(타임라인으로 만든 버전)가 있으면 그대로
 // - 아니면 그 버전 영상 하나를 리소스로 → main 트랙 clip-1 (원본(meta.original)이 있으면 원본, 없으면 미리보기)
-import { existsSync } from 'node:fs'
+import { existsSync } from '../nfs.ts'
 import { join } from 'node:path'
 import { ValidationError, versionDir, versionLabel } from '../paths.ts'
 import { isPlaceholder } from '../fsutil.ts'

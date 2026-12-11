@@ -1,6 +1,6 @@
 // 이 맥에만 있는 상태 (클라우드에 올리지 않음). ~/.agent-kanban/state (AGENT_KANBAN_STATE 로 교체)
 // 세션별 JSON + mkdir 락. 락은 2초 넘으면 포기하고 조용히 진행, 오래된 락은 회수.
-import { appendFileSync, existsSync, mkdirSync, renameSync, rmdirSync, statSync, unlinkSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, renameSync, rmdirSync, statSync, unlinkSync } from '../../core/nfs.ts'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readJson, writeReplace } from './fs.ts'

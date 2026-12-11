@@ -2,7 +2,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { readFileSync } from 'node:fs'
+import { readFileSync } from './core/nfs.ts'
 import { statePath } from './daemon/util.ts'
 import { pidAlive } from './daemon/lock.ts'
 import { realEnvDeps } from './daemon/envcheck.ts'
@@ -16,6 +16,7 @@ import {
   loadEditState, isEditProject, initTimeline, startTimelineFromVersion, startTimelineFromSources, SOURCE_ORDERS, writeEdit, listResources, resourceFile, addResource, addResources, publicResource, checkSupport, rendererCaps, defaultTextRasterizer,
   renderProjectTimeline, handleRenderRequest, latestVersionNumber, publishLiveVersion, exportVersion, type Op,
 } from './core/index.ts'
+import { footprintMB, shouldRestart } from './core/footprint.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { configuredTtsEngine } from './daemon/config.ts'
@@ -67,8 +68,11 @@ const fail = (e: unknown) => ({
   content: [{ type: 'text' as const, text: `오류: ${e instanceof Error ? e.message : String(e)}` }],
 })
 const safe = <A>(fn: (a: A) => Promise<any>) => async (a: A) => {
-  try { return await fn(a) } catch (e) { return fail(e) }
+  activeCalls++
+  try { return await fn(a) } catch (e) { return fail(e) } finally { activeCalls-- }
 }
+/** 처리 중인 도구 호출 수 (메모리 안전장치가 한가할 때를 고르는 데 쓴다) */
+let activeCalls = 0
 
 /** wait_for_requests 로 이미 알려 준 제안 결정 id (이 서버 프로세스 안에서) */
 const reportedDecisions = new Set<string>()
@@ -574,7 +578,8 @@ function startChannel() {
 if (channelMode) mcp.server.oninitialized = startChannel
 
 /** SIGUSR2(릴레이의 교체 신호): 푸시를 멈추고, 이미 시작한 푸시를 마저 내보내고, 상태를 파일에 남기고 종료 */
-process.on('SIGUSR2', () => {
+const retire = () => {
+  if (paused) return
   paused = true
   stopBeat?.(false)
   void (async () => {
@@ -583,4 +588,19 @@ process.on('SIGUSR2', () => {
     await new Promise<void>(res => process.stdout.write('', () => res()))
     process.exit(0)
   })()
-})
+}
+process.on('SIGUSR2', retire)
+
+// ---------- 메모리 안전장치 ----------
+// 릴레이가 띄운 서버만: 상태를 남기고 스스로 끝나면 릴레이가 새로 띄운다(세션·알림 기록은 이어짐). 릴레이 없이 직접 실행되면 되살릴 주체가 없으므로 끄지 않는다.
+if (process.env.CLIPMENT_SESSION_PID) {
+  const num = (k: string, d: number) => { const n = Number(process.env[k]); return Number.isFinite(n) && n > 0 ? n : d }
+  const soft = num('CLIPMENT_SERVER_MEM_SOFT_MB', 400), hard = num('CLIPMENT_SERVER_MEM_HARD_MB', 1000)
+  const t = setInterval(() => {
+    const mb = footprintMB()
+    if (!shouldRestart(mb, activeCalls > 0, soft, hard)) return
+    process.stderr.write(`clipment: 메모리 ${Math.round(mb)}MB — 서버를 다시 시작합니다\n`)
+    retire()
+  }, num('CLIPMENT_SERVER_MEM_CHECK_MS', 5 * 60_000))
+  t.unref?.()
+}

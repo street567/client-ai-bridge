@@ -1,6 +1,6 @@
 // 플랫폼 계층 (제로 터미널 2단계 준비). 경로·ffmpeg 찾기·음성 엔진·알림·데몬 서비스가 process.platform 에 따라 갈린다.
 // 모든 판단은 Platform 값을 주입받아 하므로 맥에서도 윈도우 분기를 단위 시험할 수 있다. 맥 동작은 예전과 같다.
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from './nfs.ts'
 import { homedir } from 'node:os'
 import { join, posix, resolve, win32 } from 'node:path'
 

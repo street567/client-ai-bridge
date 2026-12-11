@@ -2,7 +2,7 @@
 // spec-kanban/schemas 가 실제로 쓰는 JSON Schema 부분집합(type·enum·const·required·properties·patternProperties·additionalProperties·
 // items·min/maxItems·min/maxLength·min/maxProperties·minimum/maximum·pattern·anyOf)만 해석한다. 모르는 키워드는 무시(= 통과).
 // 스키마는 계약 폴더에서 처음 쓸 때 읽는다(프로세스당 종류별 1회). 읽지 못하면 쓰지 않는다(fail closed).
-import { readFileSync } from 'node:fs'
+import { readFileSync } from '../../core/nfs.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 

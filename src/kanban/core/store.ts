@@ -6,7 +6,7 @@ import { ACTIVITY_EXEMPT, appendActivity, readActivity, type Actor } from './act
 import { assertWithin, ScopeError } from './scope.ts'
 import { SchemaError, validateAs, type SchemaKind } from './validate.ts'
 import { pluginVersion } from './version.ts'
-import { existsSync, readdirSync, renameSync } from 'node:fs'
+import { existsSync, readdirSync, renameSync } from '../../core/nfs.ts'
 import { assertId, assertSessionId, BOARD_RE, ID_RE, newId, SESSION_RE, type CardKind } from './ids.ts'
 import { clean } from './redact.ts'
 import { validBoardKey, validCardKey, type By, type OpRec } from './team.ts'

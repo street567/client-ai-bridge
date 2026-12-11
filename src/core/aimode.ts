@@ -1,7 +1,7 @@
 // 라이트 모드 · 처리 주체 (SPEC §24, 계약 1.21): workspace.json 의 aiMode (auto | lite | mac).
 // lite 워크스페이스의 요청은 맥이 가져가지 않는다 — 대기·채널 알림·재알림·자동 처리·미처리 집계에서 모두 뺀다(옛 앱이 써도).
 // 맥은 aiMode 를 바꾸지 않는다(사람이 앱에서 정함). 판단 시점은 맥이 읽는 때.
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { atomicWriteReplace, isPlaceholder, readJson, writeJsonNew } from './fsutil.ts'

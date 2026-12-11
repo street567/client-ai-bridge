@@ -2,7 +2,7 @@
 //  - req-<requestId>.json : 이 세션이 맡은(.taken 을 만든) 반영 요청. 감시가 만들고, 끝나면(done) 지운다.
 //  - adopt.json           : 이 세션이 이어받을 주인 없는 카드 id 들. 감시만 쓴다.
 // 내장 모듈만 사용(hook·monitor 가 node_modules 없이 돌아야 함).
-import { readdirSync, unlinkSync } from 'node:fs'
+import { readdirSync, unlinkSync } from '../../core/nfs.ts'
 import { join } from 'node:path'
 import { readJson, writeReplace } from './fs.ts'
 import { assertSessionId, isId } from './ids.ts'

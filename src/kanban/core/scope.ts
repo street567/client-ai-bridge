@@ -1,5 +1,5 @@
 // 세션 쓰기 범위 (SPEC 1.4 §18.1). 내장 모듈만.
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from '../../core/nfs.ts'
 import { dirname, join, resolve, sep } from 'node:path'
 
 /** 범위 밖 쓰기 시도. 아무것도 쓰지 않고 오류로 끝낸다 */

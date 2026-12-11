@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync } from './nfs.ts'
 import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertWorkspaceWritable } from './contract.ts'

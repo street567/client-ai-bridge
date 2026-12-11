@@ -1,7 +1,7 @@
 // 이 컴퓨터가 요청을 처리할 수 있는지 점검 (SPEC §20 문제 code). 데몬 상태 파일·자동 처리 실행 전 점검·clipment doctor 가 같이 쓴다.
 // 바깥 세계(which·실행·파일·디스크)는 모두 EnvDeps 로 주입한다 — 시험은 실제 claude/ffmpeg/디스크에 기대지 않는다.
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, statfsSync } from 'node:fs'
+import { existsSync, readdirSync, statfsSync } from '../core/nfs.ts'
 import { currentPlatform, isCloudPath, whichBin, type Platform } from '../core/platform.ts'
 import type { Problem, ProblemCode } from '../core/status.ts'
 import type { AutoRun } from './autorun.ts'

@@ -2,7 +2,7 @@
 // 맥: osascript(JavaScript for Automation) + AppKit 으로 그린다 — 추가 설치(Pillow 등) 없이 모든 맥에서 동작. 다른 OS 는 아직 없음(null).
 // 글자는 사용자 데이터: JSON 인자로만 넘기고 스크립트 코드에 끼워 넣지 않는다.
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync } from '../nfs.ts'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

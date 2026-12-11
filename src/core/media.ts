@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, statSync } from './nfs.ts'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { versionDir, versionLabel, projectDir, safeJoin, resolveProject, ValidationError } from './paths.ts'

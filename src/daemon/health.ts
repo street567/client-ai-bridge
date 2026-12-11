@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from '../core/nfs.ts'
 import { join } from 'node:path'
 import {
   allowedAuthors, currentLock, isAuthorAllowed, listComments, listReplies, listRequests, listWorkspaceProjects, pendingRequests, projectAiMode, readWorkspaceContract, workspaces,
