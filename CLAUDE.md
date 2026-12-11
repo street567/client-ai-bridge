@@ -38,6 +38,7 @@ claude plugin validate .
 - 표준 타임라인(0.16.0, 계약 1.20, SPEC §23): `src/core/edit/otio.ts`(순수: `toOtio`/`otioText`/`fromOtio` — `spec/conformance/otio.json` 과 같아야 함, 외부 라이브러리 없이 OTIO JSON 직접 생성). `edit/store.ts` `projectOtioText`(리소스·제목으로 만들고 스키마 검증) — 버전 게시(live.ts stage, publish.ts → media.ts `timelineOtio`)는 `versions/vNNN/timeline.otio`, 스냅샷은 `edit/snapshots/<id>.otio`(선택, 실패 무시). 편집 원본은 §21 그대로, .otio 는 파생 기록(마커 없음 — 코멘트 마커는 내보내기 때)
 - 라이트 모드(0.17.0, 계약 1.21, SPEC §24): `src/core/aimode.ts` — workspace.json `aiMode`(auto|lite|mac). lite 워크스페이스 요청은 `pendingRequests`(wait.ts)에서 빼므로 대기·채널·데몬 알림·autoRun·unclaimed 가 모두 건너뜀, health stale 코멘트·데몬 isIdle·CLI requests/watch 도 제외. 맥은 aiMode 를 쓰지 않음(앱이 정함). 처리 주체 규칙 `pickProcessor` 는 `spec/conformance/ai-mode.json` 과 같아야 함
 - 프로젝트 처리 주체(0.18.0, 계약 1.22, SPEC §25): `aimode.ts` `projectAiMode`(ai.json > 워크스페이스 > 기록 > auto, 순수 `resolveProjectAiMode` 는 `spec/conformance/project-ai-mode.json` 과 같아야 함) — 요청 제외·health·isIdle·CLI 는 모두 프로젝트 단위로 판정. `<프로젝트>/ai.json` 은 사람만(CLI `clipment ai`, by mac), AI 도구로 노출 금지. list_comments 결과는 `{project, aiMode, comments}`
+- 파일 접근(0.18.1): 동기 fs 함수는 `node:fs` 가 아니라 `src/core/nfs.ts` 에서 가져온다(Bun 1.3.12 가 한글 문자열 경로에서 메모리를 잃음, `test/nfs.test.ts` 가 검사). 메모리는 RSS 가 아니라 `src/core/footprint.ts` 로 잰다. `server.ts` 는 Node 로도 번들되므로 `bun:*` 를 정적으로 import 하지 않는다
 - 릴리스: 태그 `vX.Y.Z` 와 package.json·plugin.json·marketplace.json 버전이 같아야 함 (`releases/latest` 가 업데이터의 기준)
 - 영상·node_modules 커밋 금지
 - 커밋은 경로 지정: `git commit -m "…" -- <paths>`
