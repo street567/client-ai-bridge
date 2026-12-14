@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { ValidationError, isId, requestsDir, versionDir } from '../paths.ts'
-import { atomicWriteReplace, isPlaceholder, readJson } from '../fsutil.ts'
+import { atomicWriteReplace, isPlaceholder, readJson, writeInPlace } from '../fsutil.ts'
 import { assertValid } from '../validate.ts'
 import { readWorkspaceContract, CONTRACT_STAMP } from '../contract.ts'
 import { machineFileName, proposalMachine, logProjectActivity } from '../activity.ts'
@@ -32,13 +32,12 @@ export function rendererCaps(o: { machine?: string; text: boolean; now?: Date })
 }
 export const rendererFile = (wsPath: string, machine = proposalMachine()) => join(wsPath, '.clipment', 'renderers', `${machineFileName(machine)}.json`)
 
-/** 렌더러 능력 파일을 쓴다(데몬이 상태 파일과 함께). 읽기 전용 워크스페이스는 건너뜀 */
+/** 렌더러 능력 파일을 쓴다(데몬이 상태 파일과 함께). 읽기 전용 워크스페이스는 건너뜀. 제자리 덮어쓰기, 내용이 같으면 쓰지 않음(false) */
 export async function writeRendererCaps(wsPath: string, o: { machine?: string; text?: boolean; now?: Date } = {}): Promise<boolean> {
   if ((await readWorkspaceContract(wsPath)).readOnly) return false
   const caps = rendererCaps({ machine: o.machine, text: o.text ?? !!defaultTextRasterizer(), now: o.now })
   assertValid('renderer', caps, 'renderers/' + machineFileName(caps.machine) + '.json')
-  await atomicWriteReplace(rendererFile(wsPath, caps.machine), JSON.stringify(caps, null, 2) + '\n')
-  return true
+  return await writeInPlace(rendererFile(wsPath, caps.machine), JSON.stringify(caps, null, 2) + '\n', { skipUnchanged: true })
 }
 
 /** §19 items[] (옛 리더용) — 렌더에 실제로 쓴 항목. name = 리소스 파일 이름 또는 글자 */

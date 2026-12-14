@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { machineFileName, proposalMachine } from './activity.ts'
 import { readWorkspaceContract } from './contract.ts'
-import { atomicWriteReplace } from './fsutil.ts'
+import { writeInPlace } from './fsutil.ts'
 import { assertValid } from './validate.ts'
 import { PLUGIN_VERSION } from './version.ts'
 
@@ -26,7 +26,7 @@ export interface ComputerStatus {
 export const statusFile = (wsPath: string, machine = proposalMachine()) => join(wsPath, '.clipment', 'status', `${machineFileName(machine)}.json`)
 
 /**
- * 상태 파일을 쓴다(내용이 같아도 updated 갱신을 위해 다시 쓴다). 쓰기 전에 스키마로 검증하고(§18), 읽기 전용(더 새 MAJOR) 워크스페이스는 건드리지 않는다.
+ * 상태 파일을 쓴다(내용이 같아도 updated 갱신을 위해 다시 쓴다). 제자리 덮어쓰기 — rename 은 구글 드라이브에서 파일 id 가 바뀐다(fsutil.writeInPlace). 쓰기 전에 스키마로 검증하고(§18), 읽기 전용(더 새 MAJOR) 워크스페이스는 건드리지 않는다.
  * 쓴 내용을 돌려준다(건너뛰었으면 null).
  */
 export async function writeComputerStatus(
@@ -40,7 +40,7 @@ export async function writeComputerStatus(
     problems: o.problems.map(p => ({ code: p.code, message: p.message.slice(0, 500), ...(p.fix ? { fix: p.fix.slice(0, 500) } : {}) })),
   }
   assertValid('status', st, 'status/' + machineFileName(machine) + '.json')
-  await atomicWriteReplace(statusFile(wsPath, machine), JSON.stringify(st, null, 2) + '\n')
+  await writeInPlace(statusFile(wsPath, machine), JSON.stringify(st, null, 2) + '\n')
   return st
 }
 

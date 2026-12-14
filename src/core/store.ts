@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from './nfs.ts'
-import { mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   assertId, assertSlug, assertVersionNum, commentsDir, isId, isSlug, isVersionNum, locksDir, progressDir,
@@ -9,7 +9,7 @@ import {
 import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
-import { listJsonStems, listSubdirs, readJson, writeJsonNew } from './fsutil.ts'
+import { listJsonStems, listJsonStemsStrict, listSubdirs, readJson, readJsonStrict, writeJsonNew } from './fsutil.ts'
 import {
   COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,
@@ -34,17 +34,31 @@ const inList = <T extends string>(list: readonly T[], v: unknown): v is T => typ
 
 // ---------- 프로젝트 ----------
 
-export async function initProject(ref: string, title?: string): Promise<Project> {
+/**
+ * 프로젝트를 만든다 (맥이 만드는 유일한 경로 = 사람이 승인한 제안 §17 의 실행, 시험·내부 호출).
+ * 계약 1.24 §25.6: **다른 어떤 파일보다 먼저** `<프로젝트>/ai.json` `{aiMode:"mac", by:"mac"}` 을 쓴다 — 처리 주체는 만들 때 고정된다.
+ * 쓰기 실패면 프로젝트를 만들지 않는다. trace 는 시험용(쓰는 순서 기록).
+ */
+export async function initProject(ref: string, title?: string, o: { trace?: (step: string) => void } = {}): Promise<Project> {
   const { slug, dir, workspace } = resolveProject(ref, { allowMissing: true })
   await assertWorkspaceWritable(workspace.path)
   const file = join(dir, 'project.json')
   const existing = await readJson(file)
   if (existing) return normalizeProject(slug, existing)
   const p: Project = { schema: 1, id: slug, title: title ?? slug, created: nowIso() }
-  const { ensureWorkspaceJson } = await import('./workspaces.ts')
-  await ensureWorkspaceJson(workspace.path)
-  await mkdir(join(dir, 'versions'), { recursive: true })
-  await writeJsonNew(file, p)
+  const { writeProjectAiOnCreate, PROJECT_AI_FILE } = await import('./aimode.ts')
+  const createdAi = await writeProjectAiOnCreate(dir, 'mac') // 가장 먼저
+  o.trace?.('ai.json')
+  try {
+    const { ensureWorkspaceJson } = await import('./workspaces.ts')
+    await ensureWorkspaceJson(workspace.path)
+    await mkdir(join(dir, 'versions'), { recursive: true })
+    await writeJsonNew(file, p)
+  } catch (e) {
+    if (createdAi) await rm(join(dir, PROJECT_AI_FILE), { force: true }) // 빈 폴더에 고정 파일만 남기지 않는다
+    throw e
+  }
+  o.trace?.('project.json')
   return p
 }
 
@@ -243,9 +257,10 @@ function normalizeReply(commentId: string, id: string, j: any): Reply | null {
 export async function listReplies(slug: string, commentId: string): Promise<Reply[]> {
   const dir = repliesDir(slug, commentId)
   const out: Reply[] = []
-  for (const stem of await listJsonStems(dir)) {
+  // 엄격 읽기: 클라우드 입출력 오류는 "답글 없음"이 아니라 CloudReadError (dataless 파일)
+  for (const stem of await listJsonStemsStrict(dir)) {
     if (!isId(stem)) continue
-    const r = normalizeReply(commentId, stem, await readJson(join(dir, stem + '.json')))
+    const r = normalizeReply(commentId, stem, await readJsonStrict(join(dir, stem + '.json')))
     if (r) out.push(r)
   }
   return out.sort(byCreated)
@@ -285,10 +300,11 @@ export async function listComments(slug: string, filter: CommentFilter = {}): Pr
   const dir = commentsDir(slug)
   const out: CommentWithStatus[] = []
   const idSet = filter.ids ? new Set(filter.ids) : null
-  for (const stem of await listJsonStems(dir)) {
+  // 엄격 읽기: 클라우드 입출력 오류(dataless 파일의 EDEADLK 등)를 "코멘트 0개"로 삼키지 않고 CloudReadError 로 던진다
+  for (const stem of await listJsonStemsStrict(dir)) {
     if (!isId(stem)) continue
     if (idSet && !idSet.has(stem)) continue
-    const c = normalizeComment(stem, await readJson(join(dir, stem + '.json')))
+    const c = normalizeComment(stem, await readJsonStrict(join(dir, stem + '.json')))
     if (!c) continue
     if (!idSet && filter.version !== undefined && c.version !== filter.version) continue
     if (filter.tag && c.tag !== filter.tag) continue
@@ -302,7 +318,7 @@ export async function listComments(slug: string, filter: CommentFilter = {}): Pr
 
 export async function getComment(slug: string, commentId: string): Promise<Comment | null> {
   assertId(commentId, 'commentId')
-  const j = await readJson(join(commentsDir(slug), commentId + '.json'))
+  const j = await readJsonStrict(join(commentsDir(slug), commentId + '.json'))
   return normalizeComment(commentId, j)
 }
 

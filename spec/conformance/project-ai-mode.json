@@ -1,5 +1,5 @@
 {
- "description": "SPEC §25 프로젝트 처리 주체 (1.22). 입력 project(<프로젝트>/ai.json 의 aiMode, 없으면 null)·workspace(workspace.json aiMode, 없으면 null)·history(versions[]: meta.json 내용 일부, replies[]: 답글 author·kind, edits[]: 편집 묶음·스냅샷 author·via) → expected{aiMode: mac|lite|auto, source: project|workspace|history|auto, macHandlesRequests}. 우선순위 project > workspace(auto 아님) > history(맥 기록 > 라이트 기록) > auto.",
+ "description": "SPEC §25 프로젝트 처리 주체 (1.22). 입력 project(<프로젝트>/ai.json 의 aiMode, 없으면 null)·workspace(workspace.json aiMode, 없으면 null)·history(versions[]: meta.json 내용 일부, replies[]: 답글 author·kind, edits[]: 편집 묶음·스냅샷 author·via) → expected{aiMode: mac|lite|auto, source: project|workspace|history|auto, macHandlesRequests}. 우선순위 project > workspace(auto 아님) > history(맥 기록 > 라이트 기록) > auto. 1.24: versions[].by 는 폰이 게시한 버전에만 \"phone\"(1.23 빌드의 \"app\" 도 폰). by 없는 영상 없는 버전은 맥. 결과 auto(옛 프로젝트)는 구현이 mac 으로 다룬다(SPEC §25.3).",
  "cases": [
   {
    "name": "아무것도 없음 → auto",
@@ -144,7 +144,8 @@
      {
       "live": {
        "rev": 0
-      }
+      },
+      "by": "phone"
      }
     ],
     "replies": [
@@ -194,7 +195,8 @@
      {
       "live": {
        "rev": 0
-      }
+      },
+      "by": "phone"
      }
     ],
     "replies": [
@@ -227,6 +229,96 @@
     "replies": [
      {
       "author": "claude"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 영상 없는 버전만 + 맥이 쓴 스냅샷(via mac), 답글 없음 → mac(history) (1.24 명시)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 1
+      }
+     }
+    ],
+    "edits": [
+     {
+      "author": "claude",
+      "via": "mac"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "mac",
+    "source": "history",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 영상 없는 버전만 + 라이트가 쓴 편집 묶음(gemini-lite) → lite(history)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 1
+      },
+      "by": "phone"
+     }
+    ],
+    "edits": [
+     {
+      "author": "gemini-lite",
+      "via": "app"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "lite",
+    "source": "history",
+    "macHandlesRequests": false
+   }
+  },
+  {
+   "name": "auto + 폰이 게시한 영상 없는 버전만(by phone, 편집 기록 없음) → auto (옛 프로젝트, 구현은 mac 으로 다룸 — SPEC §25.3)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 1
+      },
+      "by": "phone"
+     }
+    ]
+   },
+   "expected": {
+    "aiMode": "auto",
+    "source": "auto",
+    "macHandlesRequests": true
+   }
+  },
+  {
+   "name": "auto + 맥이 게시한 영상 없는 버전(by 없음), 답글·편집 기록 없음 → mac(history) (QA BUG-2)",
+   "project": null,
+   "workspace": null,
+   "history": {
+    "versions": [
+     {
+      "live": {
+       "rev": 1
+      }
      }
     ]
    },

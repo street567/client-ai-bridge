@@ -97,6 +97,7 @@ export async function publishLiveVersion(ref: string, o: { head?: string | null;
     schema: 1, version: n, label: versionLabel(n), file: '',
     duration: f.duration, fps: f.fps, width: f.width, height: f.height,
     note: o.note ?? `타임라인 고정 (rev ${st.rev}${st.head ? `, 편집 ${st.applied.length}개` : ''})`, source: '', created: new Date().toISOString(),
+    by: 'mac', // 계약 1.24 §25.2: 맥이 게시한 영상 없는 버전 (폰은 "phone")
     live: { rev: st.rev, snapshot: st.snapshot, head: st.head, resources: f.resources, bytes: f.bytes },
   }
   // 파일에는 file·source 를 쓰지 않는다 (영상 없음)

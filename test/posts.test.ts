@@ -16,7 +16,7 @@ const saved = { ...process.env }
 const A = { author: 'Claude' }
 const read = (rel: string) => JSON.parse(readFileSync(join(root, 'p', rel), 'utf8'))
 const put = (rel: string, obj: unknown) => appWrite(root, 'p', rel, obj)
-const mkVersion = (n: number) => put(`versions/v00${n}/meta.json`, { schema: 1, version: n, label: `v00${n}`, file: 'preview.mp4', duration: 1, fps: 30, width: 1, height: 1, note: '', source: '', created: iso() })
+const mkVersion = (n: number) => put(`versions/v00${n}/meta.json`, { schema: 1, version: n, label: `v00${n}`, file: 'preview.mp4', duration: 1, fps: 30, width: 1080, height: 1920, note: '', source: '', created: iso() })
 
 beforeEach(async () => {
   root = tempRoot()
@@ -27,7 +27,7 @@ afterEach(() => { for (const k of Object.keys(process.env)) if (!(k in saved)) d
 
 describe('계약 1.15', () => {
   test('SUPPORTED 1.15, write_post 는 화이트리스트', () => {
-    expect(SUPPORTED).toEqual({ major: 1, minor: 22 })
+    expect(SUPPORTED).toEqual({ major: 1, minor: 24 })
     expect(REQUEST_TYPES).toContain('write_post')
   })
 })
@@ -80,6 +80,15 @@ describe('대상 목록', () => {
     expect(t.source).toBe('default')
     expect(t.targets.map(x => [x.id, x.name])).toEqual([['youtube-shorts', '유튜브 쇼츠'], ['instagram-reels', '인스타 릴스']])
   })
+  test('파일 없음 + 영상 비율(계약 1.24 §16, QA BUG-7): 세로 쇼츠·릴스, 가로 유튜브, 정사각 유튜브·릴스', async () => {
+    const meta = (n: number, w: number, h: number) => put(`versions/v00${n}/meta.json`, { schema: 1, version: n, label: `v00${n}`, file: 'preview.mp4', width: w, height: h })
+    meta(1, 1080, 1920)
+    expect(await ids()).toEqual(['youtube-shorts', 'instagram-reels'])
+    meta(2, 1920, 1080)
+    expect(await ids()).toEqual(['youtube'])
+    meta(3, 1080, 1080)
+    expect(await ids()).toEqual(['youtube', 'instagram-reels'])
+  })
   test('깨진 파일·targets 가 배열 아님 = 기본, 빈 배열 = 없음', async () => {
     mkdirSync(join(root, 'p/.clipment/posts'), { recursive: true })
     writeFileSync(join(root, 'p/.clipment/posts/targets.json'), '{broken')
@@ -92,8 +101,8 @@ describe('대상 목록', () => {
   test('사용자 대상 이름, hidden 은 화면에서 제외(all 에는 있음)', async () => {
     put('.clipment/posts/targets.json', { schema: 1, targets: [{ id: 'cafe', name: '카페' }, { id: 'x' }, { id: 'tiktok', hidden: true }] })
     const t = await readTargets(resolveProject('p').dir)
-    expect(t.targets.map(x => [x.id, x.name])).toEqual([['cafe', '카페'], ['x', 'x']])
-    expect(t.all.map(x => [x.id, x.name, x.hidden])).toEqual([['cafe', '카페', false], ['x', 'x', false], ['tiktok', '틱톡', true]])
+    expect(t.targets.map(x => [x.id, x.name])).toEqual([['cafe', '카페'], ['x', 'X']])
+    expect(t.all.map(x => [x.id, x.name, x.hidden])).toEqual([['cafe', '카페', false], ['x', 'X', false], ['tiktok', '틱톡', true]])
   })
   test('addPostTarget: 파일 없으면 기본을 먼저 적고 끝에 추가(addedBy), 이미 있으면 그대로', async () => {
     const r = await addPostTarget('p', 'cafe', '카페', A)
