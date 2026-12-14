@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import './core/iopolicy.ts' // 맥: dataless 클라우드 파일을 읽을 때 내려받게 (가장 먼저)
 import { parseArgs } from 'node:util'
 import { writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'

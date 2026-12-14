@@ -1,4 +1,4 @@
-source: /Users/pgzcore/Projects/delta-trend/clip-review-zero
-commit: 6c008f7715bc53a88d15f4b21eaf341b4b27ded6
-synced: 2026-12-09T23:23:42Z
+source: /Users/pgzcore/Projects/delta-trend/clipment-client/mobile/ios
+commit: b198d8cfe3db308c4ede62c8b96bb3a5e13b59c3
+synced: 2026-12-14T02:37:17Z
 (scripts/sync-spec.sh 로 복사한 사본입니다. 직접 고치지 마세요 — 원본은 앱 레포 spec/)

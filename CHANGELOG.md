@@ -1,16 +1,19 @@
 # 변경 이력
 
-## 0.18.1 — 메모리 누수 수정
-- **누수 원인 제거** `src/core/nfs.ts`: Bun 1.3.12 는 동기 fs 함수에 한글 등 비ASCII 문자열 경로를 주면 호출마다 네이티브 메모리를 잃는다. 워크스페이스가 `내 드라이브` 아래면 채널 서버가 시간당 약 200MB 씩 커졌다. 경로를 Buffer 로 넘기는 겉싸개로 `src/` 의 동기 fs 호출을 모두 바꿈(릴레이는 홈 폴더의 설정·상태만 읽어 제외).
-- **메모리 안전장치**: 채널 서버가 5분마다 실제 사용량을 보고 400MB 를 넘으면 한가할 때, 1000MB 를 넘으면 바로 스스로 다시 시작(릴레이가 이어받음).
-- 데몬의 200MB 한도는 RSS 로 재서 압축·스왑된 메모리를 놓쳤다 → phys_footprint 로 잼(`src/core/footprint.ts`).
-
-## Unreleased (다음 버전) — 처리 주체는 프로젝트를 만들 때 고정 (계약 1.24, SPEC §25.6·§25.7)
+## 0.19.0 — 처리 주체는 프로젝트를 만들 때 고정(계약 1.24) · 구글 드라이브 안정화
 - **영상 없는 버전 `meta.by: "mac"`**(계약 1.24 §25.2): 맥이 게시한 영상 없는 버전은 맥 기록으로 읽힌다(`by` 가 `phone`·`app` 이 아니면 맥). 기록 판정(`readAiHistory`)도 같은 규칙.
 - **업로드 글 기본 대상 = 영상 비율**(§16, QA BUG-7): `targets.json` 이 없으면 가장 최근 버전 해상도로 세로 쇼츠·릴스 / 가로 유튜브 / 정사각 유튜브·릴스(모르면 쇼츠·릴스). 정해진 대상 `x`(X) 추가.
 - **만들 때 `ai.json` mac 을 가장 먼저**: `initProject`(사람이 승인한 제안 §17 의 실행 = `settleProposals`, 시험·내부 호출)가 `<프로젝트>/ai.json` `{schema:1, aiMode:"mac", set, by:"mac"}` 을 `versions/`·`project.json` 보다 먼저 쓴다(`writeProjectAiOnCreate`, 이미 있으면 보존). 이후 단계가 실패하면 이 파일도 지워 빈 폴더를 남기지 않는다. 이미 있는 프로젝트(1.24 이전)에는 쓰지 않는다 — 앱이 사람의 첫 요청 때 고정한다.
 - 그 뒤 모든 판정(요청 대기·알림·health·isIdle·CLI)은 `ai.json` 만 본다(우선순위는 1.22 그대로: project > workspace > 기록 > auto). lite 워크스페이스 안에서 맥이 만든 프로젝트도 mac 으로 처리한다.
-- 지원 계약 1.24(1.23 §26 프록시는 이 플러그인이 쓰지 않는 파생 파일이라 구현 없음), spec 동기화(clip-review-zero 6c008f7 + 1.24 작업본 — 앱 레포 커밋 후 `scripts/sync-spec.sh` 로 다시 맞출 것). 시험: `test/project-ai-create.test.ts`, 시험 벡터 `conformance/project-ai-create.json`(맥 사례).
+- 지원 계약 1.24(1.23 §26 프록시는 이 플러그인이 쓰지 않는 파생 파일이라 구현 없음), spec 동기화(앱 모노레포 street567/clipment-client `mobile/ios/spec`, `scripts/sync-spec.sh`). 시험: `test/project-ai-create.test.ts`, 시험 벡터 `conformance/project-ai-create.json`(맥 사례).
+- **주기 파일 제자리 덮어쓰기** `fsutil.writeInPlace`: 상태 파일(`.clipment/status/<machine>.json`, 하트비트마다)을 `.tmp → rename` 대신 같은 파일에 덮어쓴다. 구글 드라이브는 rename 을 "옛 파일 휴지통 + 새 id 파일"로 올려, 파일 id 로 읽는 폰이 옛 사본에 머물 수 있었다. 렌더러 능력(`.clipment/renderers/`)·버전 파일(`.clipment/agents/`)도 같은 길로 쓰고 내용이 같으면 쓰지 않는다. 쓰기 전 스키마 검증은 그대로. 한 번 쓰는 계약 파일(제안·버전·내보내기 등)은 원자 교체 유지.
+- **dataless 파일 내려받기**(맥) `src/core/iopolicy.ts`: CLI·데몬·MCP 서버가 시작할 때 `setiopolicy_np(MATERIALIZE_DATALESS_FILES, PROCESS, ON)` 을 켜서, 내용이 아직 클라우드에만 있는 파일을 읽으면 운영체제가 내려받는다(이전에는 EDEADLK). 데스크톱 확장(.mcpb, Node)은 bun:ffi 가 없어 건너뛴다.
+- **코멘트를 못 읽으면 0개가 아니라 오류** `readJsonStrict`·`CloudReadError`: 코멘트·답글 읽기(listComments·listReplies·getComment)는 없음·자리표시자·JSON 깨짐만 건너뛰고 그 밖의 입출력 오류는 던진다. 데몬 자동 처리는 AI 를 띄우지 않고 `failed`(`cloud_offline`)를 남기고, MCP `list_comments`·`get_thread` 는 빈 목록 대신 오류를 돌려준다. (전에는 열린 코멘트 6개가 있는 요청을 "0개"로 보고 끝냈다.)
+
+## 0.18.1 — 메모리 누수 수정
+- **누수 원인 제거** `src/core/nfs.ts`: Bun 1.3.12 는 동기 fs 함수에 한글 등 비ASCII 문자열 경로를 주면 호출마다 네이티브 메모리를 잃는다. 워크스페이스가 `내 드라이브` 아래면 채널 서버가 시간당 약 200MB 씩 커졌다. 경로를 Buffer 로 넘기는 겉싸개로 `src/` 의 동기 fs 호출을 모두 바꿈(릴레이는 홈 폴더의 설정·상태만 읽어 제외).
+- **메모리 안전장치**: 채널 서버가 5분마다 실제 사용량을 보고 400MB 를 넘으면 한가할 때, 1000MB 를 넘으면 바로 스스로 다시 시작(릴레이가 이어받음).
+- 데몬의 200MB 한도는 RSS 로 재서 압축·스왑된 메모리를 놓쳤다 → phys_footprint 로 잼(`src/core/footprint.ts`).
 
 ## Unreleased (0.18.0) — 프로젝트 처리 주체 고정 (계약 1.22, SPEC §25)
 - **처리 주체 판정** `projectAiMode`(`src/core/aimode.ts`): 프로젝트 `<프로젝트>/ai.json`(mac|lite) > 워크스페이스 `aiMode`(lite|mac) > 기록(맥 기록 = 영상 버전·user/gemini-lite 가 아닌 답글·via mac 편집 → mac, 라이트 기록 = gemini-lite 답글·편집 → lite, 둘 다면 mac) > auto. 순수 `resolveProjectAiMode`·`historyMode` 는 `spec/conformance/project-ai-mode.json` 통과.

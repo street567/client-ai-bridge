@@ -4,7 +4,7 @@
 import { appendFile, mkdir, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readWorkspaceContract, CONTRACT_STAMP } from './contract.ts'
-import { atomicWriteReplace, readJson } from './fsutil.ts'
+import { readJson, writeInPlace } from './fsutil.ts'
 import { resolveProject } from './paths.ts'
 import { assertValid } from './validate.ts'
 import { PLUGIN_AGENT_ID, PLUGIN_VERSION } from './version.ts'
@@ -63,8 +63,8 @@ export async function touchAgentInfo(wsPath: string, o: { machine?: string; forc
   if (cur && cur.version === PLUGIN_VERSION && cur.contract === CONTRACT_STAMP && cur.machine === machine) return false
   const info = { schema: 1, machine, agent: PLUGIN_AGENT_ID, version: PLUGIN_VERSION, contract: CONTRACT_STAMP, updated: new Date().toISOString() }
   assertValid('agentInfo', info, 'agents/' + machineFileName(machine) + '.json')
-  await atomicWriteReplace(file, JSON.stringify(info, null, 2) + '\n')
-  return true
+  // 제자리 덮어쓰기(구글 드라이브에서 파일 id 유지), 바이트가 같으면 쓰지 않음
+  return await writeInPlace(file, JSON.stringify(info, null, 2) + '\n', { skipUnchanged: true })
 }
 
 /**

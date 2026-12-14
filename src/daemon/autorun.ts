@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { addProgress, listProgress, type PendingRequest } from '../core/index.ts'
+import { addProgress, CloudReadError, listComments, listProgress, type PendingRequest } from '../core/index.ts'
 import type { RunResult, Runner } from './runner.ts'
 import type { FailureCode, Problem } from '../core/status.ts'
 import { detectLoginFailure, failureMessage, problem, type LoginMemo } from './envcheck.ts'
@@ -77,6 +77,17 @@ export async function failBeforeRun(r: PendingRequest, kind: Exclude<AutoRun, 'o
   return true
 }
 
+/** 요청의 코멘트를 엄격하게 읽어 클라우드 입출력 오류면 cloud_offline 문제를 돌려준다 */
+export async function commentReadProblem(r: PendingRequest): Promise<Problem | null> {
+  try {
+    await listComments(r.ref, r.commentIds?.length ? { ids: r.commentIds } : { version: r.version })
+    return null
+  } catch (e) {
+    if (e instanceof CloudReadError) return problem('cloud_offline', `${e.code}: ${e.path}`)
+    return null
+  }
+}
+
 /** 요청 하나 처리: claim → 실행(타임아웃) → 실패 시 failed 기록. 성공 판정은 job 이 report_progress 로 남긴 done 에 맡김. */
 export async function runJob(
   r: PendingRequest, kind: Exclude<AutoRun, 'off'>,
@@ -97,6 +108,14 @@ export async function runJob(
       o.log('실행 전 점검 실패 — 자동 처리 안 함', { id: r.id, ref: r.ref, code: p.code, wrote })
       return wrote ? 'blocked' : 'skipped'
     }
+  }
+  // 코멘트를 먼저 엄격하게 읽어 본다: 클라우드 입출력 오류(dataless 파일의 EDEADLK 등)면 AI 가 "열린 코멘트 0개"로 보고
+  // 끝내지 않도록 띄우지 않고 cloud_offline 로 failed 를 남긴다. 그 밖의 오류(프로젝트 없음 등)는 여기서 판단하지 않는다.
+  const unreadable = await commentReadProblem(r)
+  if (unreadable) {
+    const wrote = await failBeforeRun(r, kind, unreadable).catch(e => { o.log('failed 기록 실패', { err: String(e) }); return false })
+    o.log('코멘트를 읽지 못함 — 자동 처리 안 함', { id: r.id, ref: r.ref, code: unreadable.code, detail: unreadable.message, wrote })
+    return wrote ? 'blocked' : 'skipped'
   }
   if (!(await claimRequest(r, kind))) { o.log('claim 실패/이미 처리 중 — 건너뜀', { id: r.id, ref: r.ref }); return 'skipped' }
   const ex = o.executor ?? cliExecutor(kind)

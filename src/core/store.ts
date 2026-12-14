@@ -9,7 +9,7 @@ import {
 import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
-import { listJsonStems, listSubdirs, readJson, writeJsonNew } from './fsutil.ts'
+import { listJsonStems, listJsonStemsStrict, listSubdirs, readJson, readJsonStrict, writeJsonNew } from './fsutil.ts'
 import {
   COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,
@@ -257,9 +257,10 @@ function normalizeReply(commentId: string, id: string, j: any): Reply | null {
 export async function listReplies(slug: string, commentId: string): Promise<Reply[]> {
   const dir = repliesDir(slug, commentId)
   const out: Reply[] = []
-  for (const stem of await listJsonStems(dir)) {
+  // 엄격 읽기: 클라우드 입출력 오류는 "답글 없음"이 아니라 CloudReadError (dataless 파일)
+  for (const stem of await listJsonStemsStrict(dir)) {
     if (!isId(stem)) continue
-    const r = normalizeReply(commentId, stem, await readJson(join(dir, stem + '.json')))
+    const r = normalizeReply(commentId, stem, await readJsonStrict(join(dir, stem + '.json')))
     if (r) out.push(r)
   }
   return out.sort(byCreated)
@@ -299,10 +300,11 @@ export async function listComments(slug: string, filter: CommentFilter = {}): Pr
   const dir = commentsDir(slug)
   const out: CommentWithStatus[] = []
   const idSet = filter.ids ? new Set(filter.ids) : null
-  for (const stem of await listJsonStems(dir)) {
+  // 엄격 읽기: 클라우드 입출력 오류(dataless 파일의 EDEADLK 등)를 "코멘트 0개"로 삼키지 않고 CloudReadError 로 던진다
+  for (const stem of await listJsonStemsStrict(dir)) {
     if (!isId(stem)) continue
     if (idSet && !idSet.has(stem)) continue
-    const c = normalizeComment(stem, await readJson(join(dir, stem + '.json')))
+    const c = normalizeComment(stem, await readJsonStrict(join(dir, stem + '.json')))
     if (!c) continue
     if (!idSet && filter.version !== undefined && c.version !== filter.version) continue
     if (filter.tag && c.tag !== filter.tag) continue
@@ -316,7 +318,7 @@ export async function listComments(slug: string, filter: CommentFilter = {}): Pr
 
 export async function getComment(slug: string, commentId: string): Promise<Comment | null> {
   assertId(commentId, 'commentId')
-  const j = await readJson(join(commentsDir(slug), commentId + '.json'))
+  const j = await readJsonStrict(join(commentsDir(slug), commentId + '.json'))
   return normalizeComment(commentId, j)
 }
 

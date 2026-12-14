@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import './core/iopolicy.ts' // 맥: dataless 클라우드 파일을 읽을 때 내려받게 (가장 먼저, Node 번들에서는 건너뜀)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
