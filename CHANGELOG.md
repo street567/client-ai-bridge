@@ -1,5 +1,10 @@
 # 변경 이력
 
+## 0.19.1 — 새 프로젝트 자동 승인 (기본 켜짐)
+- **자동 승인** `proposals.ts autoApproveEnabled`(2026-12-14 사용자 결정): `clipment init`·MCP `propose_project` 가 아이폰 승인 없이 바로 프로젝트를 만들고 `status: "created"` 를 돌려준다 → AI 는 곧바로 publish. 같은 slug 의 대기 제안은 처리됨(`created`, "자동 승인")으로 닫아 폰의 승인 카드가 사라진다. 켜기 전에 올라간 대기 제안은 다음 publish(`requireProjectForPublish`) 때 만들어진다.
+- 끄기: `clipment daemon config --auto-approve off`(daemon.json `autoApprove: false`) 또는 `CLIPMENT_AUTO_APPROVE=0|off|false|no`(환경변수 우선). 끈 맥은 지금까지와 같은 제안 방식(SPEC §17). 필드·파일 없음·깨진 파일 = 켜짐.
+- 계약(spec/)은 바꾸지 않음: 폰은 새 프로젝트 폴더를 평소처럼 발견한다. 시험: `test/proposals.test.ts` "자동 승인", 다른 시험은 `test/helpers.ts` 에서 `CLIPMENT_AUTO_APPROVE=0`(제안 방식 기준).
+
 ## 0.19.0 — 처리 주체는 프로젝트를 만들 때 고정(계약 1.24) · 구글 드라이브 안정화
 - **영상 없는 버전 `meta.by: "mac"`**(계약 1.24 §25.2): 맥이 게시한 영상 없는 버전은 맥 기록으로 읽힌다(`by` 가 `phone`·`app` 이 아니면 맥). 기록 판정(`readAiHistory`)도 같은 규칙.
 - **업로드 글 기본 대상 = 영상 비율**(§16, QA BUG-7): `targets.json` 이 없으면 가장 최근 버전 해상도로 세로 쇼츠·릴스 / 가로 유튜브 / 정사각 유튜브·릴스(모르면 쇼츠·릴스). 정해진 대상 `x`(X) 추가.

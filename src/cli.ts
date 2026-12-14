@@ -30,7 +30,8 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   workspaces remove <name>                    설정에서만 제거 (파일은 지우지 않음)
   index <root> [--depth N] [--fix] [--json]   루트 아래 워크스페이스를 찾아 <root>/.clipment/index.json 갱신 (기본 깊이 4).
                                               --fix: workspace.json 없는 워크스페이스에 생성. 폴더를 옮기거나 지우지 않음
-  init <project> [--title T] [--note N]       새 프로젝트 "제안"만 씀 (폴더를 만들지 않음) — 아이폰 앱에서 승인해야 만들어짐 (SPEC §17)
+  init <project> [--title T] [--note N]       새 프로젝트 만들기. 자동 승인(기본 켜짐)이면 바로 만들고, 끈 맥에서는 "제안"만 씀 — 아이폰에서 승인해야 만들어짐 (SPEC §17)
+                                              끄기: clipment daemon config --auto-approve off (또는 CLIPMENT_AUTO_APPROVE=0)
   proposals [--json]                          대기 중 제안 + 승인된 결정 실행(프로젝트 생성) + 최근 결과
   projects [--json]                                            프로젝트 목록 + 처리 방식(aiMode·출처, SPEC §25)
   ai <project> [mac|lite|--clear] [--json]                     (사람용) 프로젝트 처리 방식 보기·고정·해제 — <프로젝트>/ai.json
@@ -92,7 +93,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   daemon run                   백그라운드 감시 데몬 (알림·인덱스 갱신·선택적 자동 처리). 중복 실행은 즉시 종료
   daemon install|uninstall|stop|restart|status [--json] [--kill-orphans]   launchd LaunchAgent 관리 (sudo 불필요)
   daemon logs [--lines N] [--follow]
-  daemon config [--auto-run off|claude|codex] [--job-timeout 분] [--tts-engine say|openai|elevenlabs]   ~/.config/clipment/daemon.json
+  daemon config [--auto-run off|claude|codex] [--job-timeout 분] [--tts-engine say|openai|elevenlabs] [--auto-approve on|off]   ~/.config/clipment/daemon.json
   health [--json]              데몬/채널 세션/미처리 요청/요청 없는 코멘트 점검 (확인 필요하면 종료 코드 1)
   doctor [--json]              컴퓨터 상태 점검: claude 설치·로그인, codex, ffmpeg, 클라우드 폴더·연결·공간 + 해결 방법 (SPEC §20, 막는 문제가 있으면 종료 코드 1)
   update                       최신 릴리스로 업데이트하고 데몬을 재시작 (+ claude 플러그인 갱신, CLIPMENT_SKIP_PLUGIN_UPDATE=1 이면 생략)
@@ -138,7 +139,7 @@ async function main() {
       json: { type: 'boolean' }, title: { type: 'string' }, note: { type: 'string' },
       version: { type: 'string' }, status: { type: 'string' }, 'fixed-in': { type: 'string' }, 'fixed-at': { type: 'string' }, ids: { type: 'string' }, at: { type: 'string' }, end: { type: 'string' }, tag: { type: 'string' },
       author: { type: 'string' }, agent: { type: 'string' }, pending: { type: 'boolean' },
-      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, 'from-latest': { type: 'boolean' }, 'from-sources': { type: 'boolean' }, order: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
+      'author-name': { type: 'string' }, force: { type: 'boolean' }, name: { type: 'string' }, google: { type: 'boolean' }, dropbox: { type: 'boolean' }, onedrive: { type: 'boolean' }, account: { type: 'string' }, sub: { type: 'string' }, create: { type: 'boolean' }, allow: { type: 'string' }, depth: { type: 'string' }, fix: { type: 'boolean' },  'no-regions': { type: 'boolean' }, 'kill-orphans': { type: 'boolean' }, 'auto-run': { type: 'string' }, 'job-timeout': { type: 'string' }, 'tts-engine': { type: 'string' }, 'auto-approve': { type: 'string' }, duration: { type: 'string' }, lines: { type: 'string' }, file: { type: 'string' }, follow: { type: 'boolean' }, yes: { type: 'boolean' }, lite: { type: 'boolean' }, quality: { type: 'string' }, workspace: { type: 'string' }, 'no-original': { type: 'boolean' }, body: { type: 'string' }, tags: { type: 'string' }, scenes: { type: 'string' }, extras: { type: 'string' }, 'remove-extras': { type: 'string' }, language: { type: 'string' }, 'request-id': { type: 'string' }, upload: { type: 'boolean' }, clear: { type: 'boolean' }, out: { type: 'string' }, all: { type: 'boolean' }, check: { type: 'boolean' }, rollback: { type: 'boolean' }, timeline: { type: 'string' }, 'allow-local': { type: 'boolean' }, head: { type: 'string' }, canvas: { type: 'string' }, 'from-latest': { type: 'boolean' }, 'from-sources': { type: 'boolean' }, order: { type: 'string' }, final: { type: 'boolean' }, publish: { type: 'boolean' }, export: { type: 'boolean' }, id: { type: 'string' }, kind: { type: 'string' },
     },
   })
 
@@ -181,7 +182,7 @@ async function main() {
       // 프로젝트 폴더를 만들지 않는다: 제안만 쓰고, 아이폰에서 승인하면 맥(데몬/다음 호출)이 만든다
       const r = await proposeProject(need(p[0], 'project'), { title: o.title, note: o.note })
       if (o.json) return json(r)
-      return void console.log(r.status === 'exists' ? r.message : `제안됨(승인 대기): ${r.ref} — 제안 id ${r.id}\n${r.message}`)
+      return void console.log(r.status === 'proposed' ? `제안됨(승인 대기): ${r.ref} — 제안 id ${r.id}\n${r.message}` : r.message)
     }
     case 'proposals': {
       const settled = await settleProposals()
@@ -685,6 +686,11 @@ async function daemonCmd(sub: string | undefined, o: Record<string, any>) {
         const { TTS_ENGINES } = await import('./core/index.ts')
         if (!(TTS_ENGINES as readonly string[]).includes(o['tts-engine'])) throw new ValidationError(`--tts-engine 은 ${TTS_ENGINES.join('|')}`)
         saveDaemonConfig({ ttsEngine: o['tts-engine'] })
+      }
+      if (o['auto-approve'] !== undefined) {
+        const v = String(o['auto-approve']).toLowerCase()
+        if (!['on', 'off'].includes(v)) throw new ValidationError('--auto-approve 는 on|off')
+        saveDaemonConfig({ autoApprove: v === 'on' })
       }
       const t = intOpt(o['job-timeout'], 'job-timeout')
       if (t !== undefined) saveDaemonConfig({ jobTimeoutMin: t })

@@ -4,7 +4,8 @@
 //   <워크스페이스>/.clipment/proposals/<id>.handled.json    처리   (맥만 씀, 불변)
 // 이 파일의 `executeApproved` 가 프로젝트를 만드는 유일한 경로다 (CLI·MCP 는 initProject 를 부르지 않는다 — test/proposals.test.ts 가 검사).
 import { randomUUID } from 'node:crypto'
-import { existsSync } from './nfs.ts'
+import { existsSync, readFileSync } from './nfs.ts'
+import { daemonConfigPath } from '../daemon/util.ts'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertWorkspaceWritable, readWorkspaceContract } from './contract.ts'
@@ -133,10 +134,36 @@ async function listAll(now = Date.now(), only?: Workspace[]): Promise<ProposalEn
 
 export interface ProposeOptions { title?: string; note?: string; session?: string; agent?: string; machine?: string; now?: Date }
 export type ProposeResult =
+  | { status: 'created'; workspace: string; project: string; ref: string; message: string }
   | { status: 'proposed'; id: string; workspace: string; project: string; ref: string; duplicate?: boolean; message: string }
   | { status: 'exists'; workspace: string; project: string; ref: string; message: string }
 
 export const AWAIT_MESSAGE = '프로젝트는 아직 만들어지지 않았습니다. 사용자가 아이폰 Clipment 앱에서 승인해야 만들어집니다. 승인 알림(채널 kind="proposal_decided" 또는 wait_for_requests 의 proposals)을 받은 뒤에만 publish 하세요. 그 전에는 publish·init 을 반복하지 말고 사용자에게 "아이폰에서 승인해 주세요"라고 알리고 기다리세요.'
+
+/**
+ * 자동 승인 (기본 켜짐, 2026-12-14 사용자 결정): 새 프로젝트를 아이폰 승인 없이 맥이 바로 만든다.
+ * 끄려면 CLIPMENT_AUTO_APPROVE=0|off|false|no 또는 daemon.json {"autoApprove": false} → 제안 방식(SPEC §17).
+ * 환경변수가 설정 파일보다 우선. 읽을 수 없는 설정 파일은 기본값(켜짐).
+ */
+export function autoApproveEnabled(): boolean {
+  const e = process.env.CLIPMENT_AUTO_APPROVE?.trim().toLowerCase()
+  if (e) return !['0', 'off', 'false', 'no'].includes(e)
+  try {
+    const f = daemonConfigPath()
+    if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8'))?.autoApprove !== false
+  } catch {}
+  return true
+}
+
+const AUTO_MESSAGE = (ref: string) => `프로젝트를 만들었습니다(자동 승인, 아이폰 승인 없음): ${ref}. 바로 publish 하세요.`
+
+/** 자동 승인: 바로 만들고, 같은 slug 의 대기 제안이 있으면 처리됨(created)으로 닫아 폰의 승인 카드가 사라지게 한다 */
+async function createApproved(workspace: Workspace, slug: string, title: string): Promise<void> {
+  await initProject(`${workspace.name}/${slug}`, title)
+  for (const e of (await listAll(Date.now(), [workspace])).filter(e => e.proposal.project === slug && e.state === 'pending'))
+    await writeHandled(workspace, e.proposal.id, 'created', { workspace: workspace.name, project: slug, message: '자동 승인' })
+  await logActivity(workspace.path, { action: 'create_project', project: slug, summary: `프로젝트 만듦 (자동 승인): ${title}` })
+}
 
 export async function proposeProject(ref: string, opts: ProposeOptions = {}): Promise<ProposeResult> {
   const { slug, dir, workspace } = resolveProject(ref, { allowMissing: true })
@@ -147,6 +174,10 @@ export async function proposeProject(ref: string, opts: ProposeOptions = {}): Pr
     const p = await getProject(full).catch(() => null)
     if (p) return { status: 'exists', workspace: workspace.name, project: slug, ref: full, message: `이미 있는 프로젝트입니다: ${full} (제안하지 않음). 바로 publish 하세요.` }
     throw new ValidationError(`같은 이름의 폴더가 이미 있습니다(프로젝트가 아님 또는 내려받는 중): ${dir}`)
+  }
+  if (autoApproveEnabled()) {
+    await createApproved(workspace, slug, clean(opts.title, 200) || slug)
+    return { status: 'created', workspace: workspace.name, project: slug, ref: full, message: AUTO_MESSAGE(full) }
   }
   const dup = (await listAll(Date.now(), [workspace])).find(e => e.proposal.project === slug && e.state === 'pending')
   if (dup) return { status: 'proposed', id: dup.proposal.id, workspace: workspace.name, project: slug, ref: full, duplicate: true, message: `이미 승인 대기 중인 같은 제안이 있습니다(id ${dup.proposal.id}). ${AWAIT_MESSAGE}` }
@@ -293,10 +324,16 @@ export async function requireProjectForPublish(ref: string): Promise<void> {
     if (!isSlug(slug)) throw err
     const entries = (await listAll()).filter(e => e.proposal.project === slug && (!wsName || e.workspace.name === wsName))
     const pending = entries.find(e => e.state === 'pending')
+    if (pending && autoApproveEnabled()) { // 자동 승인을 켜기 전에 올린 제안: 지금 만든다
+      await createApproved(pending.workspace, slug, pending.proposal.title)
+      return
+    }
     if (pending) throw new ValidationError(`승인 대기 중: ${pending.workspace.name}/${slug} — 아이폰 Clipment 앱에서 승인해야 프로젝트가 만들어지고 게시할 수 있습니다 (제안 ${pending.proposal.id}). publish 는 프로젝트를 만들지 않습니다. 승인 알림(proposal_decided)을 기다리세요.`)
     const rejected = entries.find(e => e.handled?.result === 'rejected')
     if (rejected) throw new ValidationError(`프로젝트 없음: ${slug} — 사용자가 아이폰에서 새 프로젝트 제안을 거절했습니다. 만들지 않고 사용자에게 알리세요.`)
     if (err instanceof ValidationError && /모호|워크스페이스를 지정/.test(err.message)) throw err
-    throw new ValidationError(`프로젝트 없음: ${ref} — publish 는 프로젝트를 만들지 않습니다. 새 프로젝트는 제안(clipment init / propose_project)하고 아이폰에서 승인받아야 합니다.`)
+    throw new ValidationError(autoApproveEnabled()
+      ? `프로젝트 없음: ${ref} — publish 는 프로젝트를 만들지 않습니다. 먼저 clipment init / propose_project 로 만드세요(자동 승인이 켜져 있어 바로 만들어집니다).`
+      : `프로젝트 없음: ${ref} — publish 는 프로젝트를 만들지 않습니다. 새 프로젝트는 제안(clipment init / propose_project)하고 아이폰에서 승인받아야 합니다.`)
   }
 }
