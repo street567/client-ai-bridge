@@ -8,6 +8,7 @@ export function tempRoot(): string {
   process.env.CLIPREV_ROOT = d
   process.env.CLIPREV_CONFIG = join(d, '..', `cliprev-cfg-${basename(d)}.json`) // 실제 ~/.config 보호
   process.env.CLIPMENT_HOME ??= join(d, '..', `clipment-home-${basename(d)}`) // 실제 ~/.clipment 보호 (채널 하트비트 등)
+  process.env.CLIPMENT_AUTO_APPROVE ??= '0' // 기존 시험은 제안 방식(SPEC §17) 기준. 자동 승인은 proposals.test.ts 가 따로 켜서 시험
   process.env.CLIPMENT_ALLOW_LOCAL = '1' // 임시 폴더는 클라우드가 아니므로 workspaces add 탈출구 (클라우드 강제는 zero.test.ts 가 따로 시험)
   return d
 }

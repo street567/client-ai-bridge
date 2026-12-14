@@ -16,9 +16,11 @@ export interface DaemonConfig {
   heartbeatSec: number
   /** render_timeline 요청(SPEC §21.7)을 AI 없이 이 맥의 ffmpeg 로 렌더·게시 (기본 켜짐, 명시적 false 만 끔). autoRun 과 무관 */
   renderTimeline: boolean
+  /** 새 프로젝트 자동 승인 (기본 켜짐, 명시적 false 만 끔). 끄면 아이폰 승인 제안 방식(SPEC §17). core/proposals.ts autoApproveEnabled 와 같은 규칙 */
+  autoApprove: boolean
   healthCheckMs: number; unclaimedRepushMin: number; unclaimedNotifyMin: number; sessionStaleMin: number; sessionAlertRepeatMin: number; orphanCommentMin: number
 }
-export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: defaultTtsEngineFor(currentPlatform()), heartbeatSec: 300, renderTimeline: true, autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
+export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: defaultTtsEngineFor(currentPlatform()), heartbeatSec: 300, renderTimeline: true, autoApprove: true, autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
   healthCheckMs: 60_000, unclaimedRepushMin: 3, unclaimedNotifyMin: 10, sessionStaleMin: 2, sessionAlertRepeatMin: 30, orphanCommentMin: 30,
 }
 
@@ -37,6 +39,7 @@ export function loadDaemonConfig(file = daemonConfigPath()): DaemonConfig {
     autoUpdate: broken ? false : j.autoUpdate !== false,
     heartbeatSec: Math.round(num(j.heartbeatSec, c.heartbeatSec, 30, 3600)),
     renderTimeline: j.renderTimeline !== false,
+    autoApprove: j.autoApprove !== false,
     pollMs: num(j.pollMs, c.pollMs, 1000, 600_000),
     maxPollMs: num(j.maxPollMs, c.maxPollMs, 1000, 600_000),
     maxAgeMin: num(j.maxAgeMin, c.maxAgeMin, 1, 100_000),

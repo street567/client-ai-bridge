@@ -266,3 +266,45 @@ describe('MCP', () => {
     } finally { await client.close() }
   })
 })
+
+describe('자동 승인 (기본 켜짐, 2026-12-14)', () => {
+  test('켜져 있으면 init 이 바로 프로젝트를 만들고 제안 파일은 남기지 않는다 → publish 가능', async () => {
+    process.env.CLIPMENT_AUTO_APPROVE = '1'
+    const r = await proposeProject('alpha/auto-new', { title: '자동 새 프로젝트' })
+    expect(r.status).toBe('created')
+    expect(projectsIn(A)).toEqual(['auto-new'])
+    expect(JSON.parse(readFileSync(join(A, 'auto-new', 'project.json'), 'utf8')).title).toBe('자동 새 프로젝트')
+    expect(tree(pdir(A))).toEqual([])
+    expect(r.message).not.toContain('아이폰에서 승인해')
+  })
+
+  test('환경변수도 설정 파일도 없으면 기본은 켜짐, daemon.json autoApprove:false 면 제안 방식', async () => {
+    const { autoApproveEnabled } = await import('../src/core/proposals.ts')
+    delete process.env.CLIPMENT_AUTO_APPROVE
+    const cfg = join(base, 'daemon.json')
+    process.env.CLIPMENT_DAEMON_CONFIG = cfg
+    expect(autoApproveEnabled()).toBe(true)
+    writeFileSync(cfg, JSON.stringify({ notify: true }))
+    expect(autoApproveEnabled()).toBe(true)
+    writeFileSync(cfg, JSON.stringify({ autoApprove: false }))
+    expect(autoApproveEnabled()).toBe(false)
+    const r = await proposeProject('alpha/needs-ok')
+    expect(r.status).toBe('proposed')
+    expect(existsSync(join(A, 'needs-ok'))).toBe(false)
+    process.env.CLIPMENT_AUTO_APPROVE = 'on' // 환경변수가 설정 파일보다 우선
+    expect(autoApproveEnabled()).toBe(true)
+  })
+
+  test('자동 승인을 켜기 전에 올라간 대기 제안은 init·publish 때 만들어지고 처리됨(created)으로 닫힌다', async () => {
+    process.env.CLIPMENT_AUTO_APPROVE = '0'
+    const p = await proposeProject('beta/old-pending', { title: '예전 제안' })
+    if (p.status !== 'proposed') throw new Error()
+    process.env.CLIPMENT_AUTO_APPROVE = '1'
+    const { requireProjectForPublish } = await import('../src/core/proposals.ts')
+    await requireProjectForPublish('beta/old-pending')
+    expect(projectsIn(B)).toEqual(['old-pending'])
+    const handled = JSON.parse(readFileSync(join(pdir(B), `${p.id}.handled.json`), 'utf8'))
+    expect(handled.result).toBe('created')
+    expect((await pendingProposals()).length).toBe(0)
+  })
+})
