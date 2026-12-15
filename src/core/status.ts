@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { machineFileName, proposalMachine } from './activity.ts'
 import { readWorkspaceContract } from './contract.ts'
-import { writeInPlace } from './fsutil.ts'
+import { writeInPlace } from './transport/jsonio.ts'
 import { assertValid } from './validate.ts'
 import { PLUGIN_VERSION } from './version.ts'
 

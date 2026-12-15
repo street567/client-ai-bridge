@@ -64,7 +64,8 @@ describe('lite preset args', () => {
 
 describe('publish', () => {
   test('landscape: v001 then v002, atomic dirs, meta, frame', async () => {
-    tempRoot(); setDownloader(null)
+    const root = tempRoot(); setDownloader(null)
+    writeFileSync(join(root, 'workspace.json'), JSON.stringify({ schema: 1, name: 't', keepOldVideos: true })) // 지난 영상 정리(§27)는 prune.test.ts 가 따로 시험
     await initProject('demo')
     const m1 = await publishVersion('demo', landscape, { note: '첫 컷' })
     expect(m1).toMatchObject({ version: 1, label: 'v001', file: 'preview.mp4', width: 1280, height: 720, note: '첫 컷', source: 'land.mp4' })
@@ -138,6 +139,26 @@ describe('업로드용 영상 (SPEC §12)', () => {
     const v2 = join(root, 'ord', 'versions', 'v002')
     expect(readdirSync(v2).sort()).toEqual(['meta.json', 'preview.mp4'])
     expect(JSON.parse(readFileSync(join(v2, 'meta.json'), 'utf8')).original).toBeUndefined()
+  })
+
+  test('게시 순서(SPEC §4·§12): 원본은 meta·미리보기 뒤 마지막에 쓰고, 원본 복사가 실패해도 버전은 유효', async () => {
+    const root = tempRoot(); setDownloader(null)
+    await initProject('seq')
+    const vdir = join(root, 'seq', 'versions', 'v001')
+    let atCopy: { meta: number; preview: number } | null = null
+    await publishVersion('seq', rotated, {
+      copyOriginal: async (src, dst) => { atCopy = { meta: statSync(join(vdir, 'meta.json')).mtimeMs, preview: statSync(join(vdir, 'preview.mp4')).mtimeMs }; copyFileSync(src, dst) },
+    })
+    expect(atCopy).not.toBeNull()   // 복사 시작 때 meta·preview 는 이미 완성
+    const orig = statSync(join(vdir, 'original.mp4')).mtimeMs
+    expect(orig).toBeGreaterThanOrEqual(atCopy!.meta)
+    expect(orig).toBeGreaterThanOrEqual(atCopy!.preview)
+    // 복사 실패: 버전은 열리고(getVersion) meta 는 없는 원본을 가리키지 않는다
+    await expect(publishVersion('seq', rotated, { copyOriginal: async () => { throw new Error('끊김') } })).rejects.toThrow('원본 복사 실패')
+    const v = await getVersion('seq', 2)
+    expect(v).not.toBeNull()
+    expect(v!.original).toBeUndefined()
+    expect(existsSync(join(root, 'seq', 'versions', 'v002', 'preview.mp4'))).toBe(true)
   })
 
   test('확장자는 소문자 유지(.mov), 이상하면 mp4', () => {

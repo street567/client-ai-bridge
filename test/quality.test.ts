@@ -92,6 +92,7 @@ describe('resolution order', () => {
 
   test('publish uses resolved quality and records meta.quality', async () => {
     const root = tempRoot(); setDownloader(null)
+    writeFileSync(join(root, 'workspace.json'), JSON.stringify({ schema: 1, name: 't', keepOldVideos: true })) // 지난 영상 정리(§27)는 prune.test.ts 가 따로 시험
     await initProject('q2')
     let m = await publishVersion('q2', landscape, { noOriginal: true })
     expect([m.quality, m.width, m.height]).toEqual(['720p', 1280, 720])
