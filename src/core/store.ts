@@ -9,7 +9,8 @@ import {
 import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
-import { listJsonStems, listJsonStemsStrict, listSubdirs, readJson, readJsonStrict, writeJsonNew } from './fsutil.ts'
+import { listSubdirs } from './fsutil.ts'
+import { listJsonStems, listJsonStemsStrict, readJson, readJsonStrict, writeJsonNew } from './transport/jsonio.ts'
 import {
   COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,

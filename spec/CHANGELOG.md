@@ -3,6 +3,13 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.25.0 — 지난 버전 영상 정리 (맥이 지운다, 폰이 켜고 끈다)
+- §27 새 버전 게시가 끝까지 성공하면 같은 프로젝트의 **더 오래된 버전의 `preview.mp4`·`original.<ext>`** 를 맥이 기본으로 지운다. meta·타임라인·대본·코멘트·답글·진행·내보내기는 남는다. 최신 버전·`upload.json` 지정 버전은 지우지 않는다. 영상 없는 버전(§22) 게시·폰 게시는 정리를 일으키지 않는다. 정리 실패는 게시를 실패로 만들지 않는다.
+- §27.1 `workspace.json` 선택 필드 `keepOldVideos`(boolean, 기본 없음 = false = 지움). 고쳐 쓰는 필드, 앱만 쓴다.
+- §27.2 `<워크스페이스>/.clipment/prune-since.json` `{schema:1, since, by}` — 맥이 처음 게시를 시작할 때 한 번 쓰는 불변 파일. `meta.created >= since` 인 버전만 지울 수 있다(1.25 이전 영상은 지우지 않음).
+- §27.4 `versions/vNNN/pruned.json` `{schema:1, at, files, by}` 불변 — 파일을 지우기 **전에** 먼저 쓴다. 앱은 이 표시가 있으면 영상을 시도하지 않고 "정리됨" 으로 보인다(올라오는 중 아님). §12 업로드용 버전 기본 규칙에서 지워진 원본은 원본 없음으로 센다.
+- 스키마 `pruned`·`prune-since`·`workspace.keepOldVideos`, 예시 `fixtures/pruned.json`·`fixtures/prune-since.json`·`fixtures/valid/workspace.keep-old-videos.json`, 잘못된 예시 `fixtures/invalid/pruned.*`·`prune-since.*`·`workspace.keep-old-videos-bad.json`, 시험 벡터 `conformance/prune.json`. MINOR.
+
 ## 1.24.0 — 처리 주체는 프로젝트를 만들 때 고정 (자동 전환 없음)
 - §25.6 프로젝트를 만드는 쪽이 **다른 어떤 파일보다 먼저** `ai.json` 을 쓴다: 폰 새 영상·라이트 흐름 = `lite`, 맥(승인된 제안 §17·`clipment init`·앱 [+] 맥 프롬프트) = `mac`, 폰의 그 밖 경로 = 워크스페이스 `mac`·`lite` 값(`auto` 면 폰 = `lite`). 쓰기 실패면 만들지 않는다. 시험 벡터 `conformance/project-ai-create.json`.
 - §25.7 `ai.json` 이 있으면 그 값만 본다. 맥 잠자기·상태 파일 오래됨·원격 설정·Gemini 사용 불가가 프로젝트·화면(진행 카드, 맥 전용 버튼, 워크스페이스 상태 줄·[새 영상])을 바꾸지 않는다. `mac` 프로젝트는 맥이 꺼져 있어도 요청을 써 두고 기다린다, `lite` 프로젝트는 맥 전용 요청·버튼을 만들지 않는다.

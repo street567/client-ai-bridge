@@ -5,7 +5,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import {
   addConfigRoot, expandHome, readConfigRoots, readConfigWorkspaces, validWorkspaceName, ValidationError, workspaces, writeConfigWorkspaces, type Workspace,
 } from './paths.ts'
-import { readJson, writeJsonNew } from './fsutil.ts'
+import { readJson, writeJsonNew } from './transport/jsonio.ts'
 import { listWorkspaceProjects } from './store.ts'
 import { CONTRACT_STAMP } from './contract.ts'
 import { assertValidFile } from './validate.ts'

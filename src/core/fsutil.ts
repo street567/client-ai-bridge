@@ -101,8 +101,9 @@ export async function listJsonStems(dir: string): Promise<string[]> {
   return jsonStemsOf(dir, entries)
 }
 
-function jsonStemsOf(dir: string, entries: string[]): string[] {
-  const stems: string[] = []
+/** 폴더 항목 중 점으로 시작하는 임시 파일은 빼고, iCloud 자리표시자는 내려받기를 요청한 뒤 뺀다. */
+export function visibleEntries(dir: string, entries: string[]): string[] {
+  const out: string[] = []
   for (const e of entries) {
     const target = placeholderTarget(e)
     if (target) {
@@ -110,9 +111,13 @@ function jsonStemsOf(dir: string, entries: string[]): string[] {
       continue
     }
     if (e.startsWith('.')) continue
-    if (e.endsWith('.json')) stems.push(e.slice(0, -'.json'.length))
+    out.push(e)
   }
-  return stems
+  return out
+}
+
+function jsonStemsOf(dir: string, entries: string[]): string[] {
+  return visibleEntries(dir, entries).filter(e => e.endsWith('.json')).map(e => e.slice(0, -'.json'.length))
 }
 
 export async function listSubdirs(dir: string): Promise<string[]> {
@@ -157,18 +162,8 @@ export function setStrictIo(io: { readFile?: (path: string) => Promise<string>; 
  * 그 밖의 입출력 오류는 CloudReadError 로 던진다.
  */
 export async function readJsonStrict(path: string): Promise<any | null> {
-  const ph = join(dirname(path), `.${basename(path)}.icloud`)
-  if (existsSync(ph)) {
-    downloader(path)
-    return null
-  }
-  let text: string
-  try {
-    text = await strictReadFile(path)
-  } catch (e: any) {
-    if (e?.code === 'ENOENT') return null
-    throw asCloudError(path, e)
-  }
+  const text = await readTextStrict(path)
+  if (text === null) return null
   try {
     return JSON.parse(text)
   } catch {
@@ -176,27 +171,56 @@ export async function readJsonStrict(path: string): Promise<any | null> {
   }
 }
 
-/** listJsonStems 의 엄격판: 폴더가 없으면(ENOENT) 빈 목록, 그 밖의 오류는 CloudReadError */
-export async function listJsonStemsStrict(dir: string): Promise<string[]> {
-  let entries: string[]
-  try {
-    entries = await strictReaddir(dir)
-  } catch (e: any) {
-    if (e?.code === 'ENOENT') return []
-    throw asCloudError(dir, e)
-  }
-  return jsonStemsOf(dir, entries)
-}
-
-/** JSON 읽기. 없거나 깨졌거나(동기화 중) 자리표시자면 null (자리표시자는 내려받기 요청). */
-export async function readJson(path: string): Promise<any | null> {
+/** 엄격 텍스트 읽기: 없음(ENOENT)·iCloud 자리표시자는 null, 그 밖의 입출력 오류는 CloudReadError */
+export async function readTextStrict(path: string): Promise<string | null> {
   const ph = join(dirname(path), `.${basename(path)}.icloud`)
   if (existsSync(ph)) {
     downloader(path)
     return null
   }
   try {
-    return JSON.parse(await readFile(path, 'utf8'))
+    return await strictReadFile(path)
+  } catch (e: any) {
+    if (e?.code === 'ENOENT') return null
+    throw asCloudError(path, e)
+  }
+}
+
+/** 엄격 폴더 나열(전체 항목, 거르기 전): 폴더가 없으면 빈 목록, 그 밖의 오류는 CloudReadError */
+export async function readdirStrict(dir: string): Promise<string[]> {
+  try {
+    return await strictReaddir(dir)
+  } catch (e: any) {
+    if (e?.code === 'ENOENT') return []
+    throw asCloudError(dir, e)
+  }
+}
+
+/** listJsonStems 의 엄격판: 폴더가 없으면(ENOENT) 빈 목록, 그 밖의 오류는 CloudReadError */
+export async function listJsonStemsStrict(dir: string): Promise<string[]> {
+  return jsonStemsOf(dir, await readdirStrict(dir))
+}
+
+/** JSON 읽기. 없거나 깨졌거나(동기화 중) 자리표시자면 null (자리표시자는 내려받기 요청). */
+export async function readJson(path: string): Promise<any | null> {
+  const bytes = await readBytes(path)
+  if (!bytes) return null
+  try {
+    return JSON.parse(Buffer.from(bytes).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** 바이트 읽기. 없거나 읽기 오류거나 자리표시자면 null (자리표시자는 내려받기 요청). */
+export async function readBytes(path: string): Promise<Uint8Array | null> {
+  const ph = join(dirname(path), `.${basename(path)}.icloud`)
+  if (existsSync(ph)) {
+    downloader(path)
+    return null
+  }
+  try {
+    return await readFile(path)
   } catch {
     return null
   }

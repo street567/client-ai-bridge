@@ -31,12 +31,14 @@ import editResource from '../../spec/schemas/edit-resource.schema.json' with { t
 import renderer from '../../spec/schemas/renderer.schema.json' with { type: 'json' }
 import exportInfo from '../../spec/schemas/export.schema.json' with { type: 'json' }
 import otio from '../../spec/schemas/otio.schema.json' with { type: 'json' }
+import pruned from '../../spec/schemas/pruned.schema.json' with { type: 'json' }
+import pruneSince from '../../spec/schemas/prune-since.schema.json' with { type: 'json' }
 import projectAi from '../../spec/schemas/project-ai.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
-  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio, projectAi,
+  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio, projectAi, pruned, pruneSince,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -104,6 +106,8 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/\.clipment\/posts\/targets\.json$/.test(p)) return 'postTargets'
   if (/\/\.clipment\/posts\/[^/]+\/ai\.json$/.test(p)) return 'postAi'
   if (/\/\.clipment\/posts\/[^/]+\/user\.json$/.test(p)) return 'postUser'
+  if (/\/\.clipment\/prune-since\.json$/.test(p)) return 'pruneSince'
+  if (/\/versions\/v\d+\/pruned\.json$/.test(p)) return 'pruned'
   if (/\/\.clipment\/quality\.json$/.test(p)) return 'quality'
   if (/\/\.clipment\/upload\.json$/.test(p)) return 'upload'
   if (/\/\.clipment\/index\.json$/.test(p)) return 'rootIndex'

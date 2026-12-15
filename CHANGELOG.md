@@ -1,5 +1,11 @@
 # 변경 이력
 
+## 0.20.0 — 지난 버전 영상 정리(계약 1.25) · 저장소 인터페이스 · 원본은 마지막에
+- **지난 버전 영상 정리**(계약 1.25, SPEC §27, 2026-12-15 사용자 결정): 새 영상 버전 게시가 원본까지 끝까지 성공하면 `src/core/prune.ts pruneOldVideos` 가 같은 프로젝트의 더 오래된 버전 `preview.mp4`·`original.*` 만 지운다. 지우기 전에 `versions/vNNN/pruned.json` 을 먼저 써서 앱이 "정리됨"과 "올라오는 중"을 구별한다. 최신 버전·`upload.json` 지정 버전은 지우지 않고, meta·타임라인·대본·내보내기·코멘트는 남긴다. 기능이 처음 게시할 때 `.clipment/prune-since.json` 을 한 번 써서 그 이후 버전만 대상(이미 있던 영상은 지우지 않음). 워크스페이스 `workspace.json keepOldVideos: true`(폰 앱 설정, 기본 꺼짐)면 지우지 않는다. 정리 실패는 게시를 실패시키지 않는다. 순수 규칙 `pickPrunable` = `spec/conformance/prune.json`.
+- **저장소 인터페이스** `src/core/transport/`: 워크스페이스 파일 읽기·쓰기를 `CloudTransport`(writeNew·writeReplace·writeInPlace·read·readStrict·list·exists) 하나로 모으고 지금은 `FolderTransport`(로컬 클라우드 폴더)만 쓴다. `FallbackTransport` 는 다음 단계(구글 드라이브 API 직접 쓰기·읽기, 실패 시 폴더)를 위한 래퍼. 동작 변화 없음.
+- **원본은 마지막에**: 게시 때 미리보기·meta 폴더를 먼저 공개하고 큰 `original.<ext>` 는 그 뒤 숨김 임시 이름으로 복사 후 rename. 드라이브·iCloud 가 작은 파일을 먼저 올려 폰이 새 버전을 빨리 본다. 원본 복사가 실패하면 meta 에서 `original` 을 빼서 없는 파일을 가리키지 않는다.
+- 지원 계약 1.25, spec 동기화.
+
 ## 0.19.1 — 새 프로젝트 자동 승인 (기본 켜짐)
 - **자동 승인** `proposals.ts autoApproveEnabled`(2026-12-14 사용자 결정): `clipment init`·MCP `propose_project` 가 아이폰 승인 없이 바로 프로젝트를 만들고 `status: "created"` 를 돌려준다 → AI 는 곧바로 publish. 같은 slug 의 대기 제안은 처리됨(`created`, "자동 승인")으로 닫아 폰의 승인 카드가 사라진다. 켜기 전에 올라간 대기 제안은 다음 publish(`requireProjectForPublish`) 때 만들어진다.
 - 끄기: `clipment daemon config --auto-approve off`(daemon.json `autoApprove: false`) 또는 `CLIPMENT_AUTO_APPROVE=0|off|false|no`(환경변수 우선). 끈 맥은 지금까지와 같은 제안 방식(SPEC §17). 필드·파일 없음·깨진 파일 = 켜짐.

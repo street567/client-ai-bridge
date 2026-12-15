@@ -15,6 +15,7 @@ import { assertTimelineItems, buildTimeline, type TimelineItem } from './timelin
 import { agentName } from './wait.ts'
 import { buildDrawboxFilter } from './regions.ts'
 import { getEffectiveQuality } from './quality.ts'
+import { ensurePruneSince, pruneOldVideos } from './prune.ts'
 import { findBin } from './platform.ts'
 import { parseQuality, type Quality, type Region, type VersionMeta } from './types.ts'
 
@@ -140,6 +141,7 @@ function assertQ(v: unknown): Quality {
 export async function publishVersion(slug: string, video: string, opts: PublishOptions = {}): Promise<VersionMeta> {
   await requireProjectForPublish(slug) // 없거나 승인 대기면 오류 — 게시는 프로젝트를 만들지 않는다 (SPEC §17)
   await assertWorkspaceWritable(resolveProject(slug).workspace.path)
+  await ensurePruneSince(resolveProject(slug).workspace.path) // 지난 영상 정리 시작 기준 (SPEC §27.2) — 이 게시가 만드는 버전은 기준 이후
   if (!opts.force) await assertUnlocked(slug)
   if (!existsSync(video)) throw new ValidationError(`영상 파일 없음: ${video}`)
   if (isPlaceholder(video)) throw new ValidationError(`영상이 아직 iCloud에서 내려받아지지 않았습니다: ${video}`)
@@ -219,6 +221,7 @@ export async function publishVersion(slug: string, video: string, opts: PublishO
       })
     }
     await logProjectActivity(slug, { action: 'publish', version: n, summary: `v${n} 게시 (${quality}${opts.timeline ? `, 리소스 ${opts.timeline.length}개` : ''}${opts.note ? `, ${opts.note}` : ''})` })
+    await pruneOldVideos(slug) // 게시가 끝까지 성공한 뒤에만 (SPEC §27.3). 오류는 던지지 않음
     return meta
   } finally {
     await rm(work, { recursive: true, force: true })

@@ -4,7 +4,7 @@
 import { appendFile, mkdir, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readWorkspaceContract, CONTRACT_STAMP } from './contract.ts'
-import { readJson, writeInPlace } from './fsutil.ts'
+import { readJson, writeInPlace } from './transport/jsonio.ts'
 import { resolveProject } from './paths.ts'
 import { assertValid } from './validate.ts'
 import { PLUGIN_AGENT_ID, PLUGIN_VERSION } from './version.ts'
