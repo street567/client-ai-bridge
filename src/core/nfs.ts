@@ -14,6 +14,7 @@ const one = <F extends (...a: any[]) => any>(f: F): F => ((p: unknown, ...rest: 
 const two = <F extends (...a: any[]) => any>(f: F): F => ((a: unknown, b: unknown, ...rest: unknown[]) => f(enc(a), enc(b), ...rest)) as F
 
 export const existsSync = one(fs.existsSync)
+export const chmodSync = one(fs.chmodSync)
 export const statSync = one(fs.statSync)
 export const lstatSync = one(fs.lstatSync)
 export const accessSync = one(fs.accessSync)

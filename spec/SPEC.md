@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.26.1** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.27.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -878,3 +878,33 @@ edit/snapshots/<id>.otio         # 그 스냅샷의 timeline — 불변, 선택
 ### 28.5 호환
 - 새 선택 파일 — MINOR. 1.25 이하 리더는 이 파일을 모른다(이름이 달라 루트 인덱스와 섞이지 않음, 무시).
 - 스키마 `workspace-index`, 예시 `fixtures/workspace-index.json`, 잘못된 예시 `fixtures/invalid/workspace-index.*`, 시험 벡터 `conformance/workspace-index.json`.
+
+## 29. 맥 직접 연결 (`<워크스페이스>/.clipment/link.json` · 맥의 HTTP 서버)
+
+폰이 구글 드라이브를 거치지 않고 **맥에 직접** 목차·파일을 요청하고 맥을 바로 깨울 수 있게 한다. 1.27 부터. **선택 기능**: 맥 사용자가 켜야만(`clipment link on`) 생기며, 꺼져 있거나 닿지 않으면 폰은 지금까지처럼 드라이브만 쓴다(오류 아님 — 조용히 폴백).
+
+### 29.1 발견 — `link.json`
+맥이 켜져 있으면 각 워크스페이스에 `<워크스페이스>/.clipment/link.json` 을 둔다(고쳐 쓰는 파일, 맥만 씀):
+```json
+{ "schema": 1, "machine": "Studio Mac", "url": "https://studio-mac.tail1234.ts.net", "secret": "<base64url 43자>", "updated": "2026-12-19T01:00:00.000Z" }
+```
+- `url`: 폰이 닿을 맥 서버의 `https://` 주소(끝 `/` 없음). `secret`: 32바이트 난수의 base64url(43자). `updated`: 이 파일 내용이 마지막으로 바뀐 시각. 비밀을 바꾸면(`clipment link rotate`) 모든 워크스페이스의 파일을 새로 쓴다.
+- 꺼지면 맥은 이 파일을 **지운다**. 폰은 파일이 없으면 직접 연결을 쓰지 않는다.
+- **보안**: `link.json` 은 폴더에 평문 비밀을 담는다 — **워크스페이스 폴더에 접근할 수 있는 사람은 누구나 이 비밀로 맥 서버를 쓸 수 있다**(폴더 자체와 같은 신뢰 수준. 폴더에 쓸 수 있는 사람은 어차피 코멘트·요청을 쓸 수 있다). 서버는 목차에 실린 계약 파일의 읽기와 "깨우기"만 하고 쓰기·명령 실행·영상 전송은 없다.
+
+### 29.2 서버 (맥 데몬)
+`127.0.0.1:<포트>` (기본 47820) 에서 HTTP 를 받고, 인터넷 쪽 HTTPS 는 맥 사용자가 켠 터널(예: Tailscale Funnel)이 맡는다. 모든 요청에 `Authorization: Bearer <secret>` — 없거나 틀리면 `401`(비교는 상수 시간). IP 마다 분당 요청 수 제한(넘으면 `429`, 인증 실패가 거듭되면 잠시 차단). 응답은 JSON(파일은 바이트 그대로). `<ws>` 는 워크스페이스 이름(URL 인코딩).
+- `GET /v1/health` → `{ "machine", "agentVersion", "now", "status" }` (`status` = §20 상태 파일과 같은 객체).
+- `GET /v1/ws/<ws>/index` → §28 목차와 **같은 내용**(`schema, machine, updated, seq, files`)을 그 순간 계산해서. 파일이 안 바뀌었으면 디스크의 목차와 같은 `updated`·`seq`.
+- `GET /v1/ws/<ws>/file?path=<워크스페이스 기준 상대 경로>` → 그 파일의 바이트. **목차에 실리는 파일(§28.2)만**: 규칙에 안 맞거나, 없거나, `..`·절대 경로·역슬래시·NUL·심볼릭 링크로 밖을 가리키는 경로는 `404`(내용을 알리지 않음). 영상(`preview.mp4`)과 `.clipment/link.json` 은 주지 않는다(`404`). 5 MB 를 넘으면 `413`.
+- `POST /v1/ws/<ws>/poke` → 맥이 바로 한 번 점검(요청 감지·목차 갱신)하도록 깨운다. `{ "ok": true }`. 폰이 요청·코멘트를 쓴 직후 부르면 드라이브 동기화를 기다리지 않아도 된다.
+- 모르는 경로 `404`, 메서드가 다르면 `405`. 알 수 없는 워크스페이스 `404`.
+
+### 29.3 폰 (읽는 쪽)
+- `link.json` 이 있고 `url` 이 `https://` 이면 직접 연결을 먼저 시도한다: `index` 로 받을 파일을 정하고 `file` 로 받는다(각 요청 몇 초 안에 실패하면 포기). 어떤 오류든(연결·401·429·5xx) 그 요청은 **드라이브 방식으로 폴백**한다. 401 이면 `link.json` 을 다시 읽어 본다(비밀이 바뀜).
+- 폰이 쓰는 파일은 지금처럼 폴더에 쓴다(서버에는 쓰기가 없다). `poke` 는 선택 — 실패해도 무시한다.
+- 폰은 목차의 `md5` 가 같은 파일은 받지 않는다(§28).
+
+### 29.4 호환
+- 새 선택 파일·새 서버 — MINOR. 1.26 이하 리더는 `link.json` 을 모르므로 무시한다(`.clipment` 안의 모르는 `.json`).
+- 스키마 `link`, 예시 `fixtures/link.json`, 잘못된 예시 `fixtures/invalid/link.*`, 시험 벡터 `conformance/link-file.json`(서버가 주는/안 주는 `file?path=` 값).

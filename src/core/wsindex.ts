@@ -132,6 +132,14 @@ export class WorkspaceIndexer {
     return { schema: 1, machine, updated: now.toISOString(), seq: this.nextSeq(), files }
   }
 
+  /** 지금 이 순간의 목차(SPEC §29.2 index): files 가 마지막으로 쓴 것과 같으면 그 updated·seq, 다르면 지금 시각·새 seq (쓰지는 않는다) */
+  async snapshot(ws: Workspace, machine: string = proposalMachine()): Promise<WorkspaceIndex> {
+    const files = await this.scan(ws.path)
+    const c = this.last.get(ws.path)
+    if (c && c.files === JSON.stringify(files)) return { schema: 1, machine, updated: c.updated, seq: c.seq, files }
+    return { schema: 1, machine, updated: new Date(this.now()).toISOString(), seq: this.nextSeq(), files }
+  }
+
   /** 지금까지 쓴(또는 디스크에서 읽은) 목차 — files 가 같으면 다시 쓰지 않는다 */
   private last = new Map<string, { files: string; seq: number; updated: string }>()
 

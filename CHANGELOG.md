@@ -1,5 +1,10 @@
 # 변경 이력
 
+## 0.22.0 — 맥 직접 연결 (계약 1.27, SPEC §29) — 선택 기능, 기본 꺼짐
+- **서버** `src/daemon/linkserver.ts`: 켜져 있으면 데몬이 `127.0.0.1:<포트>`(기본 47820)에서 HTTP 를 받는다. 모든 요청 `Authorization: Bearer <secret>`(상수 시간 비교, 없거나 틀리면 401), IP 당 분당 120건·인증 실패 10회 넘으면 429(터널이 붙이는 `X-Forwarded-For` 의 마지막 값 기준). `GET /v1/health`, `GET /v1/ws/<ws>/index`(§28 목차를 그 순간 계산, 디스크 목차와 같은 내용), `GET /v1/ws/<ws>/file?path=`(목차에 실리는 파일만 — `linkFileAllowed`, 경로 이탈·절대 경로·역슬래시·NUL·심볼릭 링크 밖은 404, `preview.mp4`·`link.json` 제외, 5MB 초과 413), `POST /v1/ws/<ws>/poke`(즉시 점검). 쓰기·명령 실행·영상 없음.
+- **켜고 끄기** `clipment link on [--port N]|off|status|rotate`(`src/linkcli.ts`, `src/core/link.ts`): `on` 은 `tailscale funnel --bg --yes --https=443 <포트>` 로 Funnel 을 켜고 `~/.clipment/link-state.json`(0600)에 상태·비밀(32바이트 base64url)을 저장하고 모든 워크스페이스에 `.clipment/link.json` `{schema,machine,url,secret,updated}` 를 쓴다(끄면 지움, `rotate` 는 비밀 교체). 비밀은 어디에도 출력하지 않고 지문만 보인다. 데몬은 매 tick 상태 파일을 보고 서버를 열고 닫는다. **설치·업데이트가 자동으로 켜지 않는다.**
+- 시험 `test/link.test.ts`: 인증·속도 제한·시험 벡터 `conformance/link-file.json`·심볼릭 링크·목차 일치·5MB 상한·poke·CLI(가짜 tailscale)·데몬 연결(서버 열기·link.json·poke 가 tick 깨움·끄면 닫고 지움).
+
 ## 0.21.2 — 쓰는 양 줄이기 (계약 1.26.1)
 - (0.21.1 은 이미 나간 뒤라 같은 내용을 0.21.2 로 낸다.) **같은 내용은 다시 쓰지 않는다**: 상태 파일은 내용(`updated` 제외)이 같고 마지막으로 쓴 지 heartbeat 의 절반이 안 됐으면 건너뛰고, 렌더러 능력 파일은 내용(`updated` 제외)이 같으면 건너뛴다(`updated` = 내용이 마지막으로 바뀐 때). 워크스페이스 목차(`workspace-index.json`)는 `files` 가 지난번(디스크의 것 포함)과 같으면 쓰지 않고 `updated`·`seq` 는 `files` 가 바뀔 때만 오른다.
 - **목차에서 `status` 제거**(계약 1.26.1, SPEC §28.1): 맥 생존은 §20 상태 파일로 본다. 폰은 목차가 오래돼 보여도 낡았다고 보지 않는다.
