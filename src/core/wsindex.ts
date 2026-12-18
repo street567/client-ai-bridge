@@ -7,13 +7,14 @@ import { join } from 'node:path'
 import type { Workspace } from './paths.ts'
 import { transportFor } from './transport/index.ts'
 import { assertValid } from './validate.ts'
-import type { ComputerStatus } from './status.ts'
+import { readJson } from './transport/jsonio.ts'
+import { proposalMachine } from './activity.ts'
 
 export const WORKSPACE_INDEX_REL = '.clipment/workspace-index.json'
 
 export interface IndexEntry { md5: string; size: number; modified: string }
 export interface WorkspaceIndex {
-  schema: 1; machine: string; updated: string; seq: number; status: ComputerStatus; files: Record<string, IndexEntry>
+  schema: 1; machine: string; updated: string; seq: number; files: Record<string, IndexEntry>
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -126,17 +127,36 @@ export class WorkspaceIndexer {
     return files
   }
 
-  async build(wsPath: string, status: ComputerStatus, now = new Date(this.now())): Promise<WorkspaceIndex> {
+  async build(wsPath: string, machine: string = proposalMachine(), now = new Date(this.now())): Promise<WorkspaceIndex> {
     const files = await this.scan(wsPath)
-    return { schema: 1, machine: status.machine, updated: now.toISOString(), seq: this.nextSeq(), status, files }
+    return { schema: 1, machine, updated: now.toISOString(), seq: this.nextSeq(), files }
   }
 
-  /** 목차를 만들고 스키마 검증 후 전송 계층(드라이브 API → 폴더)으로 쓴다. 쓴 내용을 돌려준다 */
-  async write(ws: Workspace, status: ComputerStatus): Promise<WorkspaceIndex> {
-    const idx = await this.build(ws.path, status)
+  /** 지금까지 쓴(또는 디스크에서 읽은) 목차 — files 가 같으면 다시 쓰지 않는다 */
+  private last = new Map<string, { files: string; seq: number; updated: string }>()
+
+  /**
+   * 목차를 만들어 `files` 가 지난번과 같으면 쓰지 않는다(updated·seq 도 그대로). 달라졌으면 스키마 검증 후 전송 계층(드라이브 API → 폴더)으로 쓴다.
+   * 처음 보는 워크스페이스는 디스크의 목차와 비교한다(다시 시작해도 같은 내용을 또 쓰지 않음).
+   */
+  async write(ws: Workspace, machine: string = proposalMachine()): Promise<{ idx: WorkspaceIndex; written: boolean }> {
+    const files = await this.scan(ws.path)
+    const key = JSON.stringify(files)
+    let cached = this.last.get(ws.path)
+    if (!cached) {
+      const disk = await readJson(join(ws.path, WORKSPACE_INDEX_REL)).catch(() => null)
+      if (disk && typeof disk.seq === 'number' && disk.machine === machine && disk.files) {
+        cached = { files: JSON.stringify(disk.files), seq: disk.seq, updated: String(disk.updated ?? '') }
+        this.lastSeq = Math.max(this.lastSeq, disk.seq)
+        this.last.set(ws.path, cached)
+      }
+    }
+    if (cached && cached.files === key) return { idx: { schema: 1, machine, updated: cached.updated, seq: cached.seq, files }, written: false }
+    const idx: WorkspaceIndex = { schema: 1, machine, updated: new Date(this.now()).toISOString(), seq: this.nextSeq(), files }
     assertValid('workspaceIndex', idx, WORKSPACE_INDEX_REL)
     await transportFor(ws).writeReplace(ws, WORKSPACE_INDEX_REL, JSON.stringify(idx, null, 1) + '\n')
-    return idx
+    this.last.set(ws.path, { files: key, seq: idx.seq, updated: idx.updated })
+    return { idx, written: true }
   }
 }
 

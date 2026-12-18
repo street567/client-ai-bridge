@@ -1,14 +1,13 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "title": ".clipment/workspace-index.json",
- "description": "워크스페이스 목차 (SPEC §28, 1.26). 맥만 쓴다, 폰은 읽기만.",
+ "description": "워크스페이스 목차 (SPEC §28, 1.26). 맥만 쓴다, 폰은 읽기만. 내용(files)이 바뀔 때만 다시 쓴다. 1.26.1 부터 status 는 없다(있어도 무시).",
  "type": "object",
  "required": [
   "schema",
   "machine",
   "updated",
   "seq",
-  "status",
   "files"
  ],
  "properties": {
@@ -27,39 +26,6 @@
   "seq": {
    "type": "integer",
    "minimum": 1
-  },
-  "status": {
-   "type": "object",
-   "required": [
-    "schema",
-    "machine",
-    "updated",
-    "heartbeatSec",
-    "problems"
-   ],
-   "properties": {
-    "schema": {
-     "type": "integer"
-    },
-    "machine": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 128
-    },
-    "updated": {
-     "type": "string",
-     "minLength": 10
-    },
-    "heartbeatSec": {
-     "type": "integer",
-     "minimum": 1
-    },
-    "problems": {
-     "type": "array",
-     "maxItems": 32
-    }
-   },
-   "additionalProperties": true
   },
   "files": {
    "type": "object",

@@ -10,6 +10,7 @@ import { FallbackTransport } from './fallback.ts'
 import { FolderTransport } from './folder.ts'
 import { relSegments, resolveInWorkspace } from './path.ts'
 import type { CloudTransport, ListOptions } from './types.ts'
+import { noteWrite } from './stats.ts'
 
 /** 이 상대 경로(파일)를 API 로 다룰 수 있는가 — 폰과 맥이 주고받는 작은 JSON */
 export function apiFileEligible(rel: string): boolean {
@@ -68,6 +69,7 @@ export class GDriveApiTransport implements CloudTransport {
         if (await this.loc.child(parent, name)) throw new Error(`이미 존재(불변 파일): ${abs}`)
         const f = await this.api.createFile(parent, name, bytesOf(data), mimeOf(rel))
         this.loc.remember(ws, segs, f.id, mimeOf(rel))
+        noteWrite()
         return
       } catch (e) {
         if (!this.is404(e) || attempt > 0) throw e
@@ -89,11 +91,13 @@ export class GDriveApiTransport implements CloudTransport {
         if (cur && prev !== null) {
           if (opts.skipUnchanged && md5Of(Buffer.from(prev, 'utf8')) === md5Of(buf)) return false
           await this.api.updateFile(cur.id, buf, mimeOf(rel))
+          noteWrite()
           return true
         }
         const parent = await this.loc.ensureDir(ws, dir)
         const f = await this.api.createFile(parent, name, buf, mimeOf(rel))
         this.loc.remember(ws, segs, f.id, mimeOf(rel))
+        noteWrite()
         return true
       } catch (e) {
         if (!this.is404(e) || attempt > 0) throw e

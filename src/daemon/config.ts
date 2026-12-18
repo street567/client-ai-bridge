@@ -20,7 +20,7 @@ export interface DaemonConfig {
   autoApprove: boolean
   healthCheckMs: number; unclaimedRepushMin: number; unclaimedNotifyMin: number; sessionStaleMin: number; sessionAlertRepeatMin: number; orphanCommentMin: number
 }
-export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: defaultTtsEngineFor(currentPlatform()), heartbeatSec: 300, renderTimeline: true, autoApprove: true, autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
+export const DEFAULT_CONFIG: DaemonConfig = { ttsEngine: defaultTtsEngineFor(currentPlatform()), heartbeatSec: 1800, renderTimeline: true, autoApprove: true, autoRun: 'off', jobTimeoutMin: 30, notify: true, autoUpdate: true, pollMs: 5000, maxPollMs: 30000, maxAgeMin: 1440,
   healthCheckMs: 60_000, unclaimedRepushMin: 3, unclaimedNotifyMin: 10, sessionStaleMin: 2, sessionAlertRepeatMin: 30, orphanCommentMin: 30,
 }
 

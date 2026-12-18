@@ -153,7 +153,7 @@ describe('컴퓨터 상태 파일 (SPEC §20)', () => {
     expect(judgeStatuses([s(10, ['claude_login'])], now)).toBe('login_needed')
     expect(judgeStatuses([s(10, ['claude_missing'])], now)).toBe('setup_needed')
   })
-  test('데몬: 시작 때 쓰고 heartbeatSec 마다 다시 씀, 설정 없으면 300초', async () => {
+  test('데몬: 시작 때 쓰고 heartbeatSec 마다 다시 씀, 설정 없으면 1800초', async () => {
     const root = tempRoot(); await initProject('demo')
     let cfg: DaemonConfig = { ...DEFAULT_CONFIG, heartbeatSec: 60 }
     const d = new Daemon({ env: fakeEnv({ isCloud: () => false }), config: () => cfg, noWatch: true, notifier: async () => {}, logger: new Logger(join(home, 'd.log')), appDir: process.cwd() })
@@ -168,8 +168,8 @@ describe('컴퓨터 상태 파일 (SPEC §20)', () => {
     await d.tick(t0 + 61_000)
     expect(Date.parse(JSON.parse(readFileSync(f, 'utf8')).updated)).toBe(t0 + 61_000)
     d.stop()
-    expect(heartbeatSecOf({} as any)).toBe(300)
-    expect(loadDaemonConfig().heartbeatSec).toBe(300)
+    expect(heartbeatSecOf({} as any)).toBe(1800)
+    expect(loadDaemonConfig().heartbeatSec).toBe(1800)
   })
 })
 
