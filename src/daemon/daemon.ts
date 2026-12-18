@@ -5,7 +5,7 @@ import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
-  handleRenderRequest, writeRendererCaps, currentSession, transportFor, RoutedTransport, takeWrites, WorkspaceIndexer, IndexScheduler,
+  handleRenderRequest, writeRendererCaps, currentSession, transportFor, RoutedTransport, takeWrites, readLinkState, writeLinkFiles, removeLinkFiles, statusFile, proposalMachine, PLUGIN_VERSION, WorkspaceIndexer, IndexScheduler,
 } from '../core/index.ts'
 import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
@@ -18,6 +18,7 @@ import { clipmentHome, lockPath, logPath, Logger, statePath, TtlCache } from './
 import { footprintMB } from '../core/footprint.ts'
 import { Updater, type UpdaterDeps } from './updater.ts'
 import { GDriveChangeLoop } from './gdrive-changes.ts'
+import { LinkServer, createLinkHandler } from './linkserver.ts'
 
 export const RSS_LIMIT_MB = 200
 export const RSS_CHECK_MS = 10 * 60_000
@@ -53,6 +54,8 @@ export interface DaemonDeps {
   env?: EnvDeps
   /** 테스트용: render_timeline 처리 함수 교체 (기본: handleRenderRequest — ffmpeg 렌더 후 게시) */
   renderRequest?: typeof handleRenderRequest
+  /** 테스트용: 직접 연결 서버를 열지 않음 */
+  noLink?: boolean
 }
 
 /** 상태 파일 간격(초): 설정이 빠진 채 주입돼도 300 */
@@ -162,6 +165,41 @@ export class Daemon {
   private indexer = new WorkspaceIndexer()
   readonly indexSched = new IndexScheduler(async w => { await this.indexer.write(w) }, (msg, data) => this.log.log('warn', msg, data as Record<string, unknown>))
 
+  // ---- 맥 직접 연결 (SPEC §29): `clipment link on` 이 만든 ~/.clipment/link-state.json 이 켜져 있으면 서버를 연다 ----
+  private linkServer: LinkServer | null = null
+  private linkKey = ''
+  private linkWarnedAt = 0
+  private async syncLink(now: number): Promise<void> {
+    if (this.deps.noLink ?? this.deps.noWatch) return
+    const st = readLinkState()
+    const key = st?.enabled ? `${st.port}|${st.secret}|${st.url}` : ''
+    if (key === this.linkKey && (!key || this.linkServer?.running)) return
+    if (!key) {
+      this.linkServer?.stop(); this.linkServer = null; this.linkKey = ''
+      removeLinkFiles(workspaces()); this.log.log('info', '직접 연결 서버 끔')
+      return
+    }
+    try {
+      this.linkServer?.stop()
+      this.linkServer = new LinkServer(createLinkHandler({
+        secret: () => { const s = readLinkState(); return s?.enabled ? s.secret : null },
+        workspaces: () => workspaces(), machine: () => proposalMachine(), agentVersion: PLUGIN_VERSION, indexer: this.indexer,
+        status: async () => { for (const w of workspaces()) { const j = await readJson(statusFile(w.path)).catch(() => null); if (j) return j } return null },
+        poke: w => { this.indexSched.now(w); this.wake() },
+        log: (m, data) => this.log.log('warn', m, data),
+      }))
+      this.linkServer.start(st!.port)
+      this.linkKey = key
+      this.log.log('info', '직접 연결 서버 켬', { port: st!.port })
+    } catch (e) {
+      this.linkServer = null; this.linkKey = ''
+      if (now - this.linkWarnedAt > 10 * 60_000) { this.linkWarnedAt = now; this.log.log('warn', '직접 연결 서버를 열지 못함 — 다시 시도', { err: String(e) }) }
+      return
+    }
+    try { const n = await writeLinkFiles(workspaces(), { machine: proposalMachine(), url: st!.url, secret: st!.secret }); if (n) this.log.log('info', 'link.json 씀', { workspaces: n }) }
+    catch (e) { this.log.log('warn', 'link.json 쓰기 실패', { err: String(e) }) }
+  }
+
   /** 이번 tick(직전 tick 이후)에 쓴 파일 수와 드라이브 API 요청 수를 기록 (쓰는 양·쿼터 점검용). 아무것도 없으면 기록하지 않는다 */
   private logTickSummary() {
     const written = takeWrites()
@@ -217,6 +255,7 @@ export class Daemon {
     const cfg = this.cfg()
     const list = workspaces()
     this.syncWatchers(list)
+    await this.syncLink(now)
     let changed = false
 
     // 워크스페이스 상태 + 변경 감지(시그니처)
@@ -523,6 +562,7 @@ export class Daemon {
     for (const w of this.watchers.values()) { try { w.close() } catch {} }
     this.watchers.clear()
     this.changeLoop?.stop()
+    this.linkServer?.stop()
     this.indexSched.cancel()
     for (const t of this.timers) clearInterval(t)
     this.timers = []

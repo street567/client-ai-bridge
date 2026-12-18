@@ -1,4 +1,4 @@
 source: /Users/pgzcore/Projects/delta-trend/clipment-client/mobile/ios
-commit: 0bc03ae391670dc513a53e9de217e10544e25113
-synced: 2026-12-18T09:49:42Z
+commit: 37a9abd6ef92f20ac5cd7543a8a797030dd6fb63
+synced: 2026-12-18T09:58:42Z
 (scripts/sync-spec.sh 로 복사한 사본입니다. 직접 고치지 마세요 — 원본은 앱 레포 spec/)

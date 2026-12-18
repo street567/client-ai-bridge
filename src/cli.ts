@@ -100,6 +100,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   update --check               새 릴리스가 있는지만 확인 (아무것도 바꾸지 않음)
   update --rollback            마지막 자동 적용 전 버전으로 되돌리고 그 버전을 나쁜 버전으로 기록
   autoupdate on|off|status     자동 업데이트(daemon.json autoUpdate, 기본 켜짐). 켜져 있으면 릴리스 코드가 자동으로 실행·적용됨 (메이저는 알림만)
+  link on [--port N]|off|status|rotate   맥 직접 연결(폰이 드라이브 없이 이 맥에 바로 닿음, SPEC §29). on 은 Tailscale Funnel 을 켜고 워크스페이스에 .clipment/link.json 을 씁니다(비밀은 출력 안 함). 꺼짐이 기본
   drive login|logout|status    구글 드라이브 REST(빠른 읽기·쓰기) 로그인. 먼저 ~/.clipment/google-oauth.json 에 {"client_id","client_secret"} 를 두세요. 로그인 없이도 폴더 방식으로 동작, CLIPMENT_GDRIVE=0 이면 끔
   kanban <명령…>               에이전트 칸반 CLI (별도 명령 kanban 과 같음): setup --root <폴더> | status [--json] | board | init | …  (kanban --help)
   --version                    버전
@@ -131,6 +132,7 @@ async function main() {
     process.exitCode = r.status ?? 1
     return
   }
+  if (cmd === 'link') return void (process.exitCode = await (await import('./linkcli.ts')).linkCmd(rest[0], { port: portOpt(rest) }))
   if (cmd === 'drive') return (await import('./drivecli.ts')).driveCmd(rest[0])
   if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') return void console.log(HELP)
 
@@ -810,3 +812,5 @@ main().catch(e => {
   console.error(e instanceof ValidationError ? `오류: ${e.message}` : `오류: ${e?.message ?? e}`)
   process.exit(1)
 })
+
+function portOpt(rest: string[]): string | undefined { const i = rest.indexOf('--port'); return i >= 0 ? rest[i + 1] : undefined }

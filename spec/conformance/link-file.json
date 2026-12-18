@@ -1,0 +1,105 @@
+{
+ "description": "SPEC §29.2 (1.27) GET /v1/ws/<ws>/file?path= 가 주는지(served). 파일이 존재한다고 가정한 때의 경로 규칙: §28.2 목차에 실리는 경로 중 preview.mp4 와 .clipment/link.json 은 제외.",
+ "cases": [
+  {
+   "path": "workspace.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": "demo/project.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/meta.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": "demo/comments/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": ".clipment/status/Mac.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": ".clipment/prune-since.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": "demo/.clipment/upload.json",
+   "served": true,
+   "note": "목차에 실리는 계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/preview.mp4",
+   "served": false,
+   "note": "영상은 주지 않는다"
+  },
+  {
+   "path": ".clipment/link.json",
+   "served": false,
+   "note": "비밀 파일"
+  },
+  {
+   "path": "demo/versions/v001/original.mov",
+   "served": false,
+   "note": "목차 밖"
+  },
+  {
+   "path": "../etc/passwd",
+   "served": false,
+   "note": "경로 이탈"
+  },
+  {
+   "path": "demo/../workspace.json",
+   "served": false,
+   "note": "경로 이탈"
+  },
+  {
+   "path": "/etc/passwd",
+   "served": false,
+   "note": "절대 경로"
+  },
+  {
+   "path": "demo\\\\project.json",
+   "served": false,
+   "note": "역슬래시"
+  },
+  {
+   "path": "demo/project.json\\u0000.png",
+   "served": false,
+   "note": "NUL"
+  },
+  {
+   "path": "",
+   "served": false,
+   "note": "빈 경로"
+  },
+  {
+   "path": "demo/resources/clip.mov",
+   "served": false,
+   "note": "목차 밖"
+  },
+  {
+   "path": "demo/.v001.tmp",
+   "served": false,
+   "note": "숨김"
+  },
+  {
+   "path": ".clipment/index.json",
+   "served": false,
+   "note": "루트 인덱스는 목차 밖"
+  },
+  {
+   "path": "demo/notes.txt",
+   "served": false,
+   "note": "계약이 모르는 경로"
+  }
+ ]
+}

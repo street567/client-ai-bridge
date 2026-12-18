@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.27.0 — 맥 직접 연결 (선택, `link.json` + 맥 HTTP 서버)
+- §29 맥 사용자가 켜면(`clipment link on`) 데몬이 `127.0.0.1:<포트>` 에서 HTTP 서버를 열고 터널(Tailscale Funnel)로 `https://` 에 노출한다. 각 워크스페이스에 `.clipment/link.json` `{schema, machine, url, secret, updated}` 를 둔다(끄면 지움, 비밀 교체 `link rotate`). 폰은 `url` 로 `GET /v1/health`·`GET /v1/ws/<ws>/index`(§28 목차 즉시 계산)·`GET /v1/ws/<ws>/file?path=`(목차에 실리는 파일만, 영상·link.json 제외, 5MB 상한)·`POST /v1/ws/<ws>/poke`(맥 즉시 점검)를 `Authorization: Bearer <secret>` 로 부른다. 닿지 않거나 오류면 드라이브 방식으로 폴백. 쓰기·명령 실행 없음.
+- 보안: `link.json` 의 비밀은 폴더에 평문 — 워크스페이스 폴더에 접근할 수 있는 사람은 비밀을 쓸 수 있다(폴더 자체와 같은 신뢰).
+- 스키마 `link`, 예시 `fixtures/link.json`, 잘못된 예시 `fixtures/invalid/link.*`, 시험 벡터 `conformance/link-file.json`. MINOR.
+
 ## 1.26.1 — 목차 쓰는 양 줄이기 (PATCH)
 - §28 워크스페이스 목차에서 `status` 필드를 뺐다(있으면 무시). 맥은 `files` 가 바뀔 때만 목차를 다시 쓰고 `updated`·`seq` 도 그때만 오른다 → 목차의 수정 시각으로 맥 생존을 판단하지 않는다(§20 상태 파일을 본다). 스키마 `status` 제거(선택), 예시 갱신. 1.26.0 목차를 읽던 쪽은 `status` 를 무시하면 된다.
 
