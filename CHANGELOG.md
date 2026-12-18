@@ -1,5 +1,12 @@
 # 변경 이력
 
+## 0.21.1 — 드라이브 API 요청 한도(쿼터) 초과 수정
+- **원인**: 0.21.0 은 tick(7.5~30초)마다 코멘트·답글·진행·요청 파일을 전부 드라이브 API 로 다시 읽고(파일마다 다운로드, 없는 파일·폴더는 매번 목록 조회) 이 맥에서 "Units per minute per user" 403 `rateLimitExceeded` 가 계속 나 첫 tick 이 끝나지 않았다(5개 워크스페이스·약 800 파일). 실험 데이터(워크스페이스 5·프로젝트 15·파일 약 90)로 재면 변경 없는 tick 하나가 요청 80건 → 0건.
+- **읽기는 로컬 폴더가 먼저**: `RoutedTransport` 의 읽기·나열·존재 확인은 폴더만 본다. API 는 (1) 계약 파일 쓰기(API → 실패 시 폴더), (2) 변경 감시(changes)가 "방금 바뀌었다"고 알린 파일(`fetchChanged`, 폴더에 오기 전까지 hot 10분)·방금 API 로 쓴 파일에만 읽는다. 목록은 폴더 + hot 이름의 합집합이라 API 목록 조회가 없다.
+- **요청 예산** `DriveApi`: 토큰 버킷 초당 5건(전역, 기다림), 쿼터 403(`rateLimitExceeded` 등)·429 는 `DriveRateLimitError` 로 2초부터 두 배씩 최대 5분(Retry-After 가 더 길면 그만큼) 쉬고, 쉬는 동안은 요청을 **보내지 않고** 바로 폴더로 넘어간다(tick 은 실패하지 않음). 성공하면 되돌아옴. 일반 403(권한)은 쿼터로 보지 않는다.
+- **tick 당 요청 수 기록**: 데몬이 tick 마다 `드라이브 요청 수 (tick)` `{sent, limited}` 를 남긴다(보낸 요청이 있거나 막힌 것이 있을 때만).
+- 시험 `test/gdrive-budget.test.ts`: 토큰 버킷·403 백오프(보내지 않음·지수·Retry-After·상한)·워크스페이스 5개 tick 당 요청 상한(첫 tick 49건, 이후 0건)·쿼터 403 에서도 tick 이 실패하지 않고 폴더로 계속.
+
 ## 0.21.0 — 구글 드라이브 REST 전송 켜기(단계 B) · 워크스페이스 목차(계약 1.26)
 - **워크스페이스 목차**(계약 1.26, SPEC §28): 데몬이 워크스페이스마다 `.clipment/workspace-index.json` `{schema, machine, updated, seq, status, files}` 을 쓴다(`src/core/wsindex.ts`). `status` 는 상태 파일과 같은 객체, `files` 는 폰이 자동으로 받는 계약 파일(+ `preview.mp4`)의 `{md5, size, modified}`(싣는 규칙 `workspaceIndexListed` = `spec/conformance/workspace-index.json`; 숨김 임시·`original.*`·`resources/**`·`.m4a` 제외). 폰은 이 파일 하나만 읽고 md5 가 다른 것만 받는다. 이름이 `index.json` 이 아닌 이유: 루트 인덱스(§9)와 겹침. 쓰는 때: 맥이 쓴 뒤 2초 모아서(`IndexScheduler`, 폴더 감시·드라이브 변경 감시가 표시), heartbeat 마다, 데몬 시작 때. md5 는 (경로, 크기, 수정 시각) 캐시, 내용이 이 맥에 없는(dataless) 파일은 읽지 않고 건너뜀. 스키마 검증 후 전송 계층 `writeReplace`(드라이브 로그인이면 API, 실패하면 폴더). 실패는 기록만 하고 게시를 막지 않는다. `seq` 는 시계 기반 엄격 증가.
 - **구글 드라이브 REST 켜짐**: 로그인(`clipment drive login`)이 있으면 기본으로 켜진다(코드 변경 없이 단계 B 마무리 점검: 미완 TODO·꺼진 플래그 없음). API 오류는 폴더로 폴백, `CLIPMENT_GDRIVE=0` 으로 끔. 상태 파일·목차도 이 전송을 탄다.
