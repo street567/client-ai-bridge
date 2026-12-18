@@ -3,15 +3,6 @@
  "machine": "Studio Mac",
  "updated": "2026-12-18T05:00:00.000Z",
  "seq": 1766034000000,
- "status": {
-  "schema": 1,
-  "machine": "Studio Mac",
-  "updated": "2026-12-18T05:00:00.000Z",
-  "heartbeatSec": 300,
-  "autoRun": "off",
-  "agentVersion": "0.21.0",
-  "problems": []
- },
  "files": {
   "demo/project.json": {
    "md5": "XYZ",

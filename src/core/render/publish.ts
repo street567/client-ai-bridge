@@ -38,6 +38,9 @@ export async function writeRendererCaps(wsPath: string, o: { machine?: string; t
   if ((await readWorkspaceContract(wsPath)).readOnly) return false
   const caps = rendererCaps({ machine: o.machine, text: o.text ?? !!defaultTextRasterizer(), now: o.now })
   assertValid('renderer', caps, 'renderers/' + machineFileName(caps.machine) + '.json')
+  // 내용(updated 제외)이 같으면 쓰지 않는다 — updated 는 "내용이 마지막으로 바뀐 때"
+  const prev = await readJson(rendererFile(wsPath, caps.machine)).catch(() => null)
+  if (prev) { const { updated: _a, ...a } = prev, { updated: _b, ...b } = caps; if (JSON.stringify(a) === JSON.stringify(b)) return false }
   return await writeInPlace(rendererFile(wsPath, caps.machine), JSON.stringify(caps, null, 2) + '\n', { skipUnchanged: true })
 }
 

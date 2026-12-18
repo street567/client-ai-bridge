@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { machineFileName, proposalMachine } from './activity.ts'
 import { readWorkspaceContract } from './contract.ts'
-import { writeInPlace } from './transport/jsonio.ts'
+import { readJson, writeInPlace } from './transport/jsonio.ts'
 import { assertValid } from './validate.ts'
 import { PLUGIN_VERSION } from './version.ts'
 
@@ -40,6 +40,13 @@ export async function writeComputerStatus(
     problems: o.problems.map(p => ({ code: p.code, message: p.message.slice(0, 500), ...(p.fix ? { fix: p.fix.slice(0, 500) } : {}) })),
   }
   assertValid('status', st, 'status/' + machineFileName(machine) + '.json')
+  // 내용(updated 제외)이 같고 마지막으로 쓴 지 heartbeat 의 절반이 안 됐으면 다시 쓰지 않는다 (쓰는 양 줄이기)
+  const prev = await readJson(statusFile(wsPath, machine)).catch(() => null)
+  if (prev && typeof prev.updated === 'string') {
+    const { updated: _a, ...a } = prev, { updated: _b, ...b } = st
+    const age = (o.now ?? new Date()).getTime() - Date.parse(prev.updated)
+    if (JSON.stringify(a) === JSON.stringify(b) && age >= 0 && age < st.heartbeatSec * 500) return prev as ComputerStatus
+  }
   await writeInPlace(statusFile(wsPath, machine), JSON.stringify(st, null, 2) + '\n')
   return st
 }

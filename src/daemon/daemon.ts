@@ -5,7 +5,7 @@ import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
-  handleRenderRequest, writeRendererCaps, currentSession, transportFor, RoutedTransport, WorkspaceIndexer, IndexScheduler, type ComputerStatus,
+  handleRenderRequest, writeRendererCaps, currentSession, transportFor, RoutedTransport, takeWrites, WorkspaceIndexer, IndexScheduler,
 } from '../core/index.ts'
 import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
@@ -56,7 +56,7 @@ export interface DaemonDeps {
 }
 
 /** 상태 파일 간격(초): 설정이 빠진 채 주입돼도 300 */
-export const heartbeatSecOf = (cfg: Partial<DaemonConfig>) => (Number.isFinite(cfg.heartbeatSec) && cfg.heartbeatSec! > 0 ? Math.round(cfg.heartbeatSec!) : 300)
+export const heartbeatSecOf = (cfg: Partial<DaemonConfig>) => (Number.isFinite(cfg.heartbeatSec) && cfg.heartbeatSec! > 0 ? Math.round(cfg.heartbeatSec!) : 1800)
 
 export interface DaemonState {
   pid: number; started: string; updated: string; version: string; autoRun: AutoRun
@@ -160,18 +160,14 @@ export class Daemon {
 
   /** 워크스페이스 목차 (SPEC §28): 맥이 쓴 뒤 2초 모아서·heartbeat 마다·시작 때. 게시를 막지 않는다 */
   private indexer = new WorkspaceIndexer()
-  private lastStatus = new Map<string, ComputerStatus>()
-  readonly indexSched = new IndexScheduler(async w => {
-    const st = this.lastStatus.get(w.path)
-    if (!st) return // 첫 상태 파일 전에는 쓸 수 없다 (곧 heartbeat 가 쓴다)
-    await this.indexer.write(w, st)
-  }, (msg, data) => this.log.log('warn', msg, data as Record<string, unknown>))
+  readonly indexSched = new IndexScheduler(async w => { await this.indexer.write(w) }, (msg, data) => this.log.log('warn', msg, data as Record<string, unknown>))
 
-  /** 이번 tick(직전 tick 이후)에 드라이브 API 로 보낸 요청 수를 기록 (속도 제한·쿼터 점검용) */
-  private logDriveRequests() {
-    const s = currentSession(); if (!s) return
-    const c = s.api.takeCounts()
-    if (c.sent || c.limited) this.log.log(c.limited ? 'warn' : 'info', '드라이브 요청 수 (tick)', { sent: c.sent, limited: c.limited })
+  /** 이번 tick(직전 tick 이후)에 쓴 파일 수와 드라이브 API 요청 수를 기록 (쓰는 양·쿼터 점검용). 아무것도 없으면 기록하지 않는다 */
+  private logTickSummary() {
+    const written = takeWrites()
+    const s = currentSession()
+    const c = s ? s.api.takeCounts() : { sent: 0, limited: 0, byWhat: {} as Record<string, number> }
+    if (written || c.sent || c.limited) this.log.log(c.limited ? 'warn' : 'info', '틱 요약', { written, apiSent: c.sent, apiLimited: c.limited, ...(c.sent ? { api: c.byWhat } : {}) })
   }
 
   private changeLoop: GDriveChangeLoop | null = null
@@ -306,7 +302,7 @@ export class Daemon {
     // 대본 AI 음성 (SPEC §14): script.json 이 바뀐 프로젝트만. 합성은 느리므로 백그라운드로 돌리고 tick 은 막지 않는다
     if (!this.scriptBusy) this.scriptBusy = this.scriptPass(now).catch(e => this.log.log('warn', '대본 음성 점검 실패', { err: String(e) })).finally(() => { this.scriptBusy = null })
 
-    this.logDriveRequests()
+    this.logTickSummary()
     this.firstTick = false
     this.interval = nextInterval(this.interval, changed, cfg.pollMs, cfg.maxPollMs)
     this.writeState(cfg, wsState, pending, ok, changed, now)
@@ -346,7 +342,7 @@ export class Daemon {
       const problems = [...global, ...local]
       try {
         const st = await writeComputerStatus(w.path, { autoRun: cfg.autoRun, heartbeatSec: heartbeatSecOf(cfg), problems, now: new Date(now) })
-        if (st) { out.push({ workspace: w.name, problems }); this.lastStatus.set(w.path, st); this.indexSched.now(w) }
+        if (st) { out.push({ workspace: w.name, problems }); this.indexSched.now(w) }
         // 렌더러 능력 (SPEC §21.7): ffmpeg 가 있을 때만 — 폰이 "맥에서 렌더"를 고를 수 있는지 판단한다
         if (st && cfg.renderTimeline !== false && !problems.some(p => p.code === 'ffmpeg_missing')) await writeRendererCaps(w.path).catch(e => this.log.log('warn', '렌더러 능력 파일 쓰기 실패', { ws: w.name, err: String(e) }))
       } catch (e) { this.log.log('warn', '상태 파일 쓰기 실패', { ws: w.name, err: String(e) }) }

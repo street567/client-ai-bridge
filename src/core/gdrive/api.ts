@@ -62,6 +62,7 @@ export class DriveApi {
   private blockedUntil = 0
   private failures = 0
   private sent = 0
+  private byWhat = new Map<string, number>()
   private limited = 0
   constructor(private auth: Pick<DriveAuth, 'fetch'> | Requester, o: number | DriveApiOpts = {}) {
     const opts = typeof o === 'number' ? { timeoutMs: o } : o
@@ -75,7 +76,10 @@ export class DriveApi {
   }
 
   /** 마지막 호출 이후 실제로 보낸 요청 수와 속도 제한으로 막힌(보내지 않은·거절당한) 수. 읽으면 0 으로 돌아간다 */
-  takeCounts(): { sent: number; limited: number } { const c = { sent: this.sent, limited: this.limited }; this.sent = 0; this.limited = 0; return c }
+  takeCounts(): { sent: number; limited: number; byWhat: Record<string, number> } {
+    const c = { sent: this.sent, limited: this.limited, byWhat: Object.fromEntries(this.byWhat) }
+    this.sent = 0; this.limited = 0; this.byWhat.clear(); return c
+  }
   /** 속도 제한으로 쉬는 중이면 다시 보낼 수 있는 시각(ms), 아니면 0 */
   get blockedUntilMs() { return this.blockedUntil > this.now() ? this.blockedUntil : 0 }
 
@@ -92,7 +96,7 @@ export class DriveApi {
   private async req(method: string, url: string, what: string, init: RequestInit = {}): Promise<Response> {
     if (this.blockedUntil > this.now()) { this.limited++; throw new DriveRateLimitError(what, this.blockedUntil) } // 쉬는 중 — 보내지 않는다
     await this.take()
-    this.sent++
+    this.sent++; this.byWhat.set(what, (this.byWhat.get(what) ?? 0) + 1)
     const r = await this.auth.fetch(url, { ...init, method, signal: init.signal ?? AbortSignal.timeout(this.timeoutMs) })
     if (r.ok) { this.failures = 0; return r }
     let body = ''

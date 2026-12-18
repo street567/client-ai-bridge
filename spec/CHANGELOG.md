@@ -3,6 +3,9 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.26.1 — 목차 쓰는 양 줄이기 (PATCH)
+- §28 워크스페이스 목차에서 `status` 필드를 뺐다(있으면 무시). 맥은 `files` 가 바뀔 때만 목차를 다시 쓰고 `updated`·`seq` 도 그때만 오른다 → 목차의 수정 시각으로 맥 생존을 판단하지 않는다(§20 상태 파일을 본다). 스키마 `status` 제거(선택), 예시 갱신. 1.26.0 목차를 읽던 쪽은 `status` 를 무시하면 된다.
+
 ## 1.26.0 — 워크스페이스 목차 (`.clipment/workspace-index.json`)
 - §28 맥이 워크스페이스마다 `<워크스페이스>/.clipment/workspace-index.json` 을 쓴다(폰은 읽기만): `{schema, machine, updated, seq, status, files}`. `status` 는 §20 상태 파일과 같은 객체, `files` 는 폰이 자동으로 받는 계약 파일(+ `preview.mp4` md5)의 `{md5, size, modified}`. 폰은 이 파일 하나만 읽고 md5 가 다른 파일만 받는다(폴더 훑기·changes feed 불필요). 자기가 쓴 파일 항목은 무시, 목차에 없다고 지워진 것은 아니다. 없거나 오래되면(`heartbeatSec` 3배) 이전 방식.
 - 이름이 `index.json` 이 아닌 이유: `<루트>/.clipment/index.json`(§9 루트 인덱스, `DriveProbe` 가 루트 판정에 쓴다)과 겹치지 않게.
