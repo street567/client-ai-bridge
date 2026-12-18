@@ -5,7 +5,7 @@ import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
-  handleRenderRequest, writeRendererCaps,
+  handleRenderRequest, writeRendererCaps, currentSession, transportFor, WorkspaceIndexer, IndexScheduler, type ComputerStatus,
 } from '../core/index.ts'
 import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
@@ -17,6 +17,7 @@ import { buildHealthReport, newHealthNotifyState, planHealthNotifications } from
 import { clipmentHome, lockPath, logPath, Logger, statePath, TtlCache } from './util.ts'
 import { footprintMB } from '../core/footprint.ts'
 import { Updater, type UpdaterDeps } from './updater.ts'
+import { GDriveChangeLoop } from './gdrive-changes.ts'
 
 export const RSS_LIMIT_MB = 200
 export const RSS_CHECK_MS = 10 * 60_000
@@ -153,7 +154,39 @@ export class Daemon {
     return true
   }
 
-  wake = () => { this.wakeFn?.() }
+  private wakeRequested = false
+  /** 깨우기. tick 이 도는 중에 와도 잃지 않도록 기억했다가 다음 대기를 건너뛴다 */
+  wake = () => { if (this.wakeFn) this.wakeFn(); else this.wakeRequested = true }
+
+  /** 워크스페이스 목차 (SPEC §28): 맥이 쓴 뒤 2초 모아서·heartbeat 마다·시작 때. 게시를 막지 않는다 */
+  private indexer = new WorkspaceIndexer()
+  private lastStatus = new Map<string, ComputerStatus>()
+  readonly indexSched = new IndexScheduler(async w => {
+    const st = this.lastStatus.get(w.path)
+    if (!st) return // 첫 상태 파일 전에는 쓸 수 없다 (곧 heartbeat 가 쓴다)
+    await this.indexer.write(w, st)
+  }, (msg, data) => this.log.log('warn', msg, data as Record<string, unknown>))
+
+  private changeLoop: GDriveChangeLoop | null = null
+  private changeRun: Promise<void> | null = null
+  /** 구글 드라이브 REST 로그인이 있으면 변경 감시를 시작 (폴더 감시는 그대로 보조) */
+  private startDriveChanges() {
+    if (this.deps.noWatch) return
+    const session = currentSession()
+    if (!session) return
+    this.changeLoop = new GDriveChangeLoop({
+      session, workspaces: () => workspaces(),
+      log: (level, msg, data) => this.log.log(level, msg, data),
+      // 빠른 읽기: API 로 그 파일을 읽어 확인한 뒤 같은 tick 파이프라인(요청 감지·알림·자동 처리)을 깨운다. 중복 방지는 tick 의 seen/큐/프로젝트 잠금이 맡는다
+      onChange: async ev => {
+        await transportFor(ev.ws).readStrict(ev.ws, ev.rel)
+        this.indexSched.mark(ev.ws)
+        this.log.log('info', '드라이브 변경 감지', { ws: ev.ws.name, kind: ev.kind })
+        this.wake()
+      },
+    })
+    this.changeRun = this.changeLoop.run().catch(e => this.log.log('error', '드라이브 변경 감시 종료', { err: String(e) }))
+  }
 
   private syncWatchers(list: Workspace[]) {
     if (this.deps.noWatch) return
@@ -163,8 +196,11 @@ export class Daemon {
     for (const w of list) {
       if (this.watchers.has(w.path) || !existsSync(w.path)) continue
       try {
-        const fw = watch(w.path, { recursive: true }, () => {
+        const fw = watch(w.path, { recursive: true }, (_ev, name) => {
           clearTimeout(debounce); debounce = setTimeout(this.wake, 500)
+          // 목차 자신·상태 파일(목차에 이미 들어 있음)의 변화는 다시 쓰지 않는다 (되먹임 방지)
+          const n = String(name ?? '').replace(/\\/g, '/')
+          if (!/(^|\/)\.clipment\/(workspace-index\.json|status\/)/.test(n)) this.indexSched.mark(w)
         })
         fw.on('error', () => { try { fw.close() } catch {} this.watchers.delete(w.path) })
         this.watchers.set(w.path, fw)
@@ -301,7 +337,7 @@ export class Daemon {
       const problems = [...global, ...local]
       try {
         const st = await writeComputerStatus(w.path, { autoRun: cfg.autoRun, heartbeatSec: heartbeatSecOf(cfg), problems, now: new Date(now) })
-        if (st) out.push({ workspace: w.name, problems })
+        if (st) { out.push({ workspace: w.name, problems }); this.lastStatus.set(w.path, st); this.indexSched.now(w) }
         // 렌더러 능력 (SPEC §21.7): ffmpeg 가 있을 때만 — 폰이 "맥에서 렌더"를 고를 수 있는지 판단한다
         if (st && cfg.renderTimeline !== false && !problems.some(p => p.code === 'ffmpeg_missing')) await writeRendererCaps(w.path).catch(e => this.log.log('warn', '렌더러 능력 파일 쓰기 실패', { ws: w.name, err: String(e) }))
       } catch (e) { this.log.log('warn', '상태 파일 쓰기 실패', { ws: w.name, err: String(e) }) }
@@ -481,6 +517,8 @@ export class Daemon {
     setTimeout(() => this.tracker.killAll('SIGKILL'), 2000).unref()
     for (const w of this.watchers.values()) { try { w.close() } catch {} }
     this.watchers.clear()
+    this.changeLoop?.stop()
+    this.indexSched.cancel()
     for (const t of this.timers) clearInterval(t)
     this.timers = []
     this.wake()
@@ -492,11 +530,13 @@ export class Daemon {
     this.timers.push(setInterval(() => this.checkRss(), RSS_CHECK_MS))
     this.timers.push(setInterval(() => { void this.healthCheck() }, this.cfg().healthCheckMs))
     void this.healthCheck()
+    this.startDriveChanges()
     if (this.updater) this.timers.push(setInterval(() => { void this.updater!.tick().catch(e => this.log.log('warn', '업데이트 점검 오류', { err: String(e) })) }, 60_000))
     while (!this.stopping) {
       try { await this.tick() } catch (e) { this.log.log('error', 'tick 오류', { err: String(e) }) }
       if (this.stopping) break
-      await new Promise<void>(res => {
+      if (this.wakeRequested) this.wakeRequested = false
+      else await new Promise<void>(res => {
         const t = setTimeout(res, this.interval)
         this.wakeFn = () => { clearTimeout(t); res() }
       })
@@ -504,6 +544,8 @@ export class Daemon {
     }
     if (this.jobWorker) await this.jobWorker.catch(() => {})
     if (this.scriptBusy) await this.scriptBusy.catch(() => {})
+    await Promise.race([this.indexSched.flush(), new Promise(r => setTimeout(r, 5000).unref())])
+    if (this.changeRun) await Promise.race([this.changeRun, new Promise(r => setTimeout(r, 5000).unref())])
     this.tracker.killAll('SIGKILL')
   }
 }

@@ -6,10 +6,9 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from './nfs.ts'
 import { daemonConfigPath } from '../daemon/util.ts'
-import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assertWorkspaceWritable, readWorkspaceContract } from './contract.ts'
-import { readJson, writeJsonNew } from './transport/jsonio.ts'
+import { listNames, readJson, writeJsonNew } from './transport/jsonio.ts'
 import { isId, isSlug, resolveProject, ValidationError, workspaces, type Workspace } from './paths.ts'
 import { getProject, initProject, requireProject } from './store.ts'
 import { ensureWorkspaceJson } from './workspaces.ts'
@@ -106,7 +105,7 @@ function proposalIds(names: string[]): string[] {
 
 export async function listProposalEntries(ws: Workspace, now = Date.now()): Promise<ProposalEntry[]> {
   let names: string[]
-  try { names = await readdir(proposalsDir(ws)) } catch { return [] }
+  try { names = await listNames(proposalsDir(ws)) } catch { return [] } // 전송 계층을 거침: API 로 막 올라온 제안도 보인다
   const out: ProposalEntry[] = []
   for (const id of proposalIds(names)) {
     const proposal = parseProposal(await readJson(proposalFile(ws, id)), id)

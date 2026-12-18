@@ -1,0 +1,245 @@
+{
+ "description": "SPEC §28.2 (1.26) 워크스페이스 목차에 실리는 파일. path = 워크스페이스 기준 상대 경로(파일이 존재한다고 가정), listed = files 에 실리나.",
+ "cases": [
+  {
+   "path": "workspace.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/preferences.md",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/prune-since.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/proposals/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/proposals/0b2a4f4e-1111-4222-8333-444455556666.decision.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/proposals/0b2a4f4e-1111-4222-8333-444455556666.handled.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/activity/Mac.jsonl",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/agents/Mac.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/status/Mac.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/project.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/ai.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/meta.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/script.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/timeline.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/pruned.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/versions/v001/preview.mp4",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/comments/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/requests/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/locks/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/replies/0b2a4f4e-1111-4222-8333-444455556666/1c3b5e7f-2222-4333-8444-555566667777.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/progress/0b2a4f4e-1111-4222-8333-444455556666/1c3b5e7f-2222-4333-8444-555566667777.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/upload.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/quality.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/preferences.md",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/posts/targets.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/posts/shorts/ai.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/.clipment/posts/shorts/user.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/script/script.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/edit/snapshots/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/edit/ops/0b2a4f4e-1111-4222-8333-444455556666.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": "demo/edit/resources/r1.json",
+   "listed": true,
+   "note": "계약 파일"
+  },
+  {
+   "path": ".clipment/index.json",
+   "listed": false,
+   "note": "루트 인덱스(§9)"
+  },
+  {
+   "path": ".clipment/workspace-index.json",
+   "listed": false,
+   "note": "목차 자신"
+  },
+  {
+   "path": ".clipment/renderers/Mac.json",
+   "listed": false,
+   "note": "폰이 안 쓰는 파일"
+  },
+  {
+   "path": "demo/versions/v001/original.mov",
+   "listed": false,
+   "note": "요청 시 받기"
+  },
+  {
+   "path": "demo/resources/clip.mov",
+   "listed": false,
+   "note": "요청 시 받기"
+  },
+  {
+   "path": "demo/resources/.proxy/clip.mov.mp4",
+   "listed": false,
+   "note": "요청 시 받기"
+  },
+  {
+   "path": "demo/script/mine/0b2a4f4e-1111-4222-8333-444455556666.m4a",
+   "listed": false,
+   "note": "요청 시 받기"
+  },
+  {
+   "path": "demo/versions/v001/.preview.mp4.tmp",
+   "listed": false,
+   "note": "숨김 임시"
+  },
+  {
+   "path": "demo/versions/v001/.v002.tmp",
+   "listed": false,
+   "note": "숨김 임시"
+  },
+  {
+   "path": "demo/comments/.0b2a4f4e-1111-4222-8333-444455556666.json.tmp",
+   "listed": false,
+   "note": "숨김 임시"
+  },
+  {
+   "path": "demo/.DS_Store",
+   "listed": false,
+   "note": "숨김"
+  },
+  {
+   "path": ".DS_Store",
+   "listed": false,
+   "note": "숨김"
+  },
+  {
+   "path": "demo/notes.txt",
+   "listed": false,
+   "note": "계약이 모르는 경로"
+  },
+  {
+   "path": "demo/versions/v001/exports/a.mp4",
+   "listed": false,
+   "note": "계약이 모르는 경로"
+  },
+  {
+   "path": "Demo/project.json",
+   "listed": false,
+   "note": "슬러그는 소문자"
+  },
+  {
+   "path": "demo/comments/not-a-uuid.json",
+   "listed": false,
+   "note": "uuid 아님"
+  },
+  {
+   "path": "demo/versions/final/meta.json",
+   "listed": false,
+   "note": "버전 폴더 아님"
+  }
+ ]
+}

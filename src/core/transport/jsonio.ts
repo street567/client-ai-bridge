@@ -67,3 +67,15 @@ export async function writeInPlace(path: string, data: string | Uint8Array, opts
   const { ws, rel } = locate(path)
   return transportFor(ws).writeInPlace(ws, rel, data, opts)
 }
+
+/** 파일·폴더가 있는가 (전송 계층을 거침 — API 로 막 쓴 파일도 보인다) */
+export async function pathExists(path: string): Promise<boolean> {
+  const { ws, rel } = locate(path)
+  return transportFor(ws).exists(ws, rel)
+}
+/** 폴더 안 항목 이름(점 파일 제외, 폴더가 없으면 빈 목록) */
+export async function listNames(dir: string): Promise<string[]> {
+  const { ws, rel } = locate(join(dir, '_'))
+  const d = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '.'
+  return transportFor(ws).list(ws, d)
+}

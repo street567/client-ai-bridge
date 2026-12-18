@@ -3,6 +3,11 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.26.0 — 워크스페이스 목차 (`.clipment/workspace-index.json`)
+- §28 맥이 워크스페이스마다 `<워크스페이스>/.clipment/workspace-index.json` 을 쓴다(폰은 읽기만): `{schema, machine, updated, seq, status, files}`. `status` 는 §20 상태 파일과 같은 객체, `files` 는 폰이 자동으로 받는 계약 파일(+ `preview.mp4` md5)의 `{md5, size, modified}`. 폰은 이 파일 하나만 읽고 md5 가 다른 파일만 받는다(폴더 훑기·changes feed 불필요). 자기가 쓴 파일 항목은 무시, 목차에 없다고 지워진 것은 아니다. 없거나 오래되면(`heartbeatSec` 3배) 이전 방식.
+- 이름이 `index.json` 이 아닌 이유: `<루트>/.clipment/index.json`(§9 루트 인덱스, `DriveProbe` 가 루트 판정에 쓴다)과 겹치지 않게.
+- 스키마 `workspace-index`, 예시 `fixtures/workspace-index.json`, 잘못된 예시 `fixtures/invalid/workspace-index.*`, 시험 벡터 `conformance/workspace-index.json`. MINOR.
+
 ## 1.25.0 — 지난 버전 영상 정리 (맥이 지운다, 폰이 켜고 끈다)
 - §27 새 버전 게시가 끝까지 성공하면 같은 프로젝트의 **더 오래된 버전의 `preview.mp4`·`original.<ext>`** 를 맥이 기본으로 지운다. meta·타임라인·대본·코멘트·답글·진행·내보내기는 남는다. 최신 버전·`upload.json` 지정 버전은 지우지 않는다. 영상 없는 버전(§22) 게시·폰 게시는 정리를 일으키지 않는다. 정리 실패는 게시를 실패로 만들지 않는다.
 - §27.1 `workspace.json` 선택 필드 `keepOldVideos`(boolean, 기본 없음 = false = 지움). 고쳐 쓰는 필드, 앱만 쓴다.

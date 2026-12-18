@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "machine": "Studio Mac",
+ "updated": "2026-12-18T05:00:00.000Z",
+ "seq": 1766034000000,
+ "status": {
+  "schema": 1,
+  "machine": "Studio Mac",
+  "updated": "2026-12-18T05:00:00.000Z",
+  "heartbeatSec": 300,
+  "autoRun": "off",
+  "agentVersion": "0.21.0",
+  "problems": []
+ },
+ "files": {
+  "workspace.json": {
+   "md5": "d41d8cd98f00b204e9800998ecf8427e",
+   "size": 58,
+   "modified": "2026-12-18T04:00:00.000Z"
+  },
+  "demo/project.json": {
+   "md5": "0cc175b9c0f1b6a831c399e269772661",
+   "size": 120,
+   "modified": "2026-12-18T04:10:00.000Z"
+  },
+  "demo/versions/v001/meta.json": {
+   "md5": "92eb5ffee6ae2fec3ad71c777531578f",
+   "size": 310,
+   "modified": "2026-12-18T04:11:00.000Z"
+  },
+  "demo/versions/v001/preview.mp4": {
+   "md5": "4a8a08f09d37b73795649038408b5f33",
+   "size": 8123456,
+   "modified": "2026-12-18T04:11:00.000Z"
+  },
+  ".clipment/status/Studio Mac.json": {
+   "md5": "8277e0910d750195b448797616e091ad",
+   "size": 260,
+   "modified": "2026-12-18T05:00:00.000Z"
+  }
+ }
+}

@@ -10,7 +10,7 @@ import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
 import { currentRegionViews, normalizeRegions } from './regions.ts'
 import { listSubdirs } from './fsutil.ts'
-import { listJsonStems, listJsonStemsStrict, readJson, readJsonStrict, writeJsonNew } from './transport/jsonio.ts'
+import { listJsonStems, listJsonStemsStrict, pathExists, readJson, readJsonStrict, writeJsonNew } from './transport/jsonio.ts'
 import {
   COMMENT_STATUSES, PROGRESS_STATES, REQUEST_TYPES, TAGS, parseQuality,
   type Comment, type CommentStatus, type CommentWithStatus, type ProgressEvent, type ProgressState,
@@ -493,7 +493,7 @@ export async function addProgress(
   assertId(requestId, 'requestId')
   if (!inList(PROGRESS_STATES, state)) throw new ValidationError(`잘못된 state: ${state} (${PROGRESS_STATES.join('|')})`)
   assertAuthor(agent)
-  if (!existsSync(safeJoin(requestsDir(slug), requestId + '.json'))) throw new ValidationError(`요청 없음: ${requestId}`)
+  if (!(await pathExists(safeJoin(requestsDir(slug), requestId + '.json')))) throw new ValidationError(`요청 없음: ${requestId}`)
   const id = randomUUID()
   const created = nextIso(await listProgress(slug, requestId))
   // code (SPEC §20, 1.16): failed 일 때 실패 이유의 짧은 이름. 형식은 스키마가 검사한다
