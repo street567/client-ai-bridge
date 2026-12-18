@@ -33,12 +33,13 @@ import exportInfo from '../../spec/schemas/export.schema.json' with { type: 'jso
 import otio from '../../spec/schemas/otio.schema.json' with { type: 'json' }
 import pruned from '../../spec/schemas/pruned.schema.json' with { type: 'json' }
 import pruneSince from '../../spec/schemas/prune-since.schema.json' with { type: 'json' }
+import workspaceIndex from '../../spec/schemas/workspace-index.schema.json' with { type: 'json' }
 import projectAi from '../../spec/schemas/project-ai.schema.json' with { type: 'json' }
 
 const SCHEMAS = {
   project, meta, comment, reply, request, progress, lock, workspace, rootIndex, upload, quality, script,
   postTargets, postAi, postUser, proposal, proposalDecision, proposalHandled, activity, agentInfo, timeline, status,
-  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio, projectAi, pruned, pruneSince,
+  editSnapshot, editOp, editResource, renderer, export: exportInfo, otio, projectAi, pruned, pruneSince, workspaceIndex,
 } as const
 export type SchemaKind = keyof typeof SCHEMAS
 
@@ -110,6 +111,7 @@ export function kindForPath(path: string): SchemaKind | null {
   if (/\/versions\/v\d+\/pruned\.json$/.test(p)) return 'pruned'
   if (/\/\.clipment\/quality\.json$/.test(p)) return 'quality'
   if (/\/\.clipment\/upload\.json$/.test(p)) return 'upload'
+  if (/\/\.clipment\/workspace-index\.json$/.test(p)) return 'workspaceIndex'
   if (/\/\.clipment\/index\.json$/.test(p)) return 'rootIndex'
   if (/\/versions\/v\d+\/exports\/[^/]+\.json$/.test(p)) return 'export'
   if (/\/versions\/v\d+\/meta\.json$/.test(p)) return 'meta'

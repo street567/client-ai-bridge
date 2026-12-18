@@ -1,0 +1,97 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": ".clipment/workspace-index.json",
+ "description": "워크스페이스 목차 (SPEC §28, 1.26). 맥만 쓴다, 폰은 읽기만.",
+ "type": "object",
+ "required": [
+  "schema",
+  "machine",
+  "updated",
+  "seq",
+  "status",
+  "files"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "machine": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "updated": {
+   "type": "string",
+   "minLength": 10
+  },
+  "seq": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "status": {
+   "type": "object",
+   "required": [
+    "schema",
+    "machine",
+    "updated",
+    "heartbeatSec",
+    "problems"
+   ],
+   "properties": {
+    "schema": {
+     "type": "integer"
+    },
+    "machine": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "updated": {
+     "type": "string",
+     "minLength": 10
+    },
+    "heartbeatSec": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "problems": {
+     "type": "array",
+     "maxItems": 32
+    }
+   },
+   "additionalProperties": true
+  },
+  "files": {
+   "type": "object",
+   "propertyNames": {
+    "type": "string",
+    "minLength": 1,
+    "pattern": "^(?!/)(?!.*\\\\)(?!(.*/)?\\.\\.(/|$))[^\\u0000]+$"
+   },
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "md5",
+     "size",
+     "modified"
+    ],
+    "properties": {
+     "md5": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "modified": {
+      "type": "string",
+      "minLength": 10
+     }
+    },
+    "additionalProperties": true
+   }
+  }
+ },
+ "additionalProperties": true
+}

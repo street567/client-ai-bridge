@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.25.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.26.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -849,3 +849,33 @@ edit/snapshots/<id>.otio         # 그 스냅샷의 timeline — 불변, 선택
 ### 27.6 호환
 - 새 선택 필드·새 파일 종류 — MINOR. 1.24 이하 맥은 정리하지 않는다. 1.24 이하 앱은 `pruned.json` 을 모르므로 지워진 영상을 "올라오는 중"으로 보일 수 있다(재생은 안 됨, 데이터 손상 없음). 1.24 이하 앱이 쓴 `workspace.json` 은 `keepOldVideos` 를 보존한다(§7 고쳐 쓰는 규칙).
 - 스키마 `pruned`·`pruneSince`, 예시 `fixtures/pruned.json`·`fixtures/prune-since.json`, 잘못된 예시 `fixtures/invalid/pruned.*`·`prune-since.*`·`workspace.keep-old-videos-bad.json`, 시험 벡터 `conformance/prune.json`.
+
+## 28. 워크스페이스 목차 (`<워크스페이스>/.clipment/workspace-index.json` — 맥이 쓰고 폰은 읽기만)
+
+폰이 사용자 동기화 때 **파일 하나만** 읽고, 받을 파일만(md5 가 다른 것) 받도록 맥이 워크스페이스마다 목차를 쓴다. 폴더를 훑거나 전체 변경 목록(changes feed)을 돌 필요가 없다. 1.26 부터. (이름이 `index.json` 이 아닌 이유: `<루트>/.clipment/index.json` 은 §9 루트 인덱스다. 워크스페이스가 곧 루트일 수 있어 같은 이름을 쓰지 않는다. 폰은 이 파일을 루트 인덱스로 읽지 않는다.)
+
+### 28.1 형식
+```json
+{ "schema": 1, "machine": "Studio Mac", "updated": "2026-12-18T05:00:00.000Z", "seq": 1766034000000,
+  "status": { "schema": 1, "machine": "Studio Mac", "updated": "2026-12-18T05:00:00.000Z", "heartbeatSec": 300, "problems": [] },
+  "files": { "demo/project.json": { "md5": "d41d8cd98f00b204e9800998ecf8427e", "size": 120, "modified": "2026-12-18T04:59:00.000Z" } } }
+```
+- `machine`: §20 `status` 의 기기 이름과 같다. `updated`: 이 목차를 쓴 시각(ISO 8601 UTC). `seq`: **그 기기가 쓸 때마다 엄격히 커지는 정수**(빈틈·시계 기반 값 허용, 다시 시작해도 줄지 않는다). 다른 기기의 `seq` 와는 비교하지 않는다.
+- `status`: `.clipment/status/<machine>.json`(§20)과 **같은 객체**. 폰은 상태 파일을 따로 읽지 않고 이것으로 연결 상태를 판단해도 된다.
+- `files`: 키 = 워크스페이스 기준 상대 경로(`/` 구분, 시작·`..`·역슬래시 없음). 값 = `md5`(소문자 16진 32자, 파일 내용), `size`(바이트), `modified`(맥이 본 수정 시각 ISO 8601 UTC).
+
+### 28.2 무엇을 싣나 (결정적 — 시험 벡터 `conformance/workspace-index.json`)
+폰의 자동 받기·보기 대상인 계약 파일 중 **맥 폴더에 있는 것**: `workspace.json`, 루트 `.clipment/` 의 `*.json`·`*.md`(`index.json` 과 이 목차 자신 제외)·`.clipment/{proposals,activity,agents,status}/*`, 프로젝트의 `project.json`·`ai.json`, `versions/vNNN/{meta,script,timeline,pruned}.json`, `versions/vNNN/preview.mp4`(영상이 바뀌었는지 알리려고 md5 만 싣는다 — 받기는 요청 시), `comments|requests|locks/*.json`, `replies|progress/<id>/*.json`, 프로젝트 `.clipment/{preferences.md,upload.json,quality.json}`·`.clipment/posts/**`, `script/script.json`, `edit/{snapshots,ops,resources}/*.json`.
+싣지 않는 것: `original.*`·`resources/**`(원본·프록시)·`script/{mine,ai}/*.m4a` 같은 요청 시 받기 파일, `.` 으로 시작하는 임시·숨김 파일(`.vNNN.tmp`, `.DS_Store`, 구글 드라이브 자리표시자 등 — 단 `.clipment` 폴더 자체는 위 규칙대로), `.clipment/renderers/`, 계약이 모르는 경로. 내용을 읽을 수 없는 파일(아직 내려받지 않은 자리표시자)은 빠질 수 있다 — **목차에 없다고 지워진 것이 아니다**.
+- 폰이 쓴 파일(코멘트 등)도 맥 폴더에 있으면 실린다. 폰은 **자기가 쓴 파일의 항목은 무시한다**(이미 가지고 있다). 폰이 모르는 파일이거나 로컬 md5 가 다르면 규칙(§1 자동/요청 시)대로 받는다.
+
+### 28.3 쓰는 쪽 (맥)
+- 쓰는 때: 이 워크스페이스에 맥이 쓴 뒤(짧게 모아서, 약 2초), 상태 갱신(heartbeat)마다, 데몬 시작 때. 다른 파일 게시를 막지 않는다(실패는 기록만, 다음에 다시). 쓰기 전 스키마 검증(§18). 고쳐 쓰는 파일(tmp+rename 또는 같은 파일 내용 교체).
+- md5 는 (경로, 크기, 수정 시각)이 같으면 이전 값을 재사용한다(영상을 매번 다시 읽지 않음).
+
+### 28.4 읽는 쪽 (폰)
+- 이 파일이 없거나 해석되지 않거나 `updated` 가 `status.heartbeatSec` 의 3배보다 오래됐으면 이전 방식(폴더 훑기)으로 동기화한다. 있으면 `files` 만 보고 받을 파일을 정한다. 모르는 필드는 무시한다.
+
+### 28.5 호환
+- 새 선택 파일 — MINOR. 1.25 이하 리더는 이 파일을 모른다(이름이 달라 루트 인덱스와 섞이지 않음, 무시).
+- 스키마 `workspace-index`, 예시 `fixtures/workspace-index.json`, 잘못된 예시 `fixtures/invalid/workspace-index.*`, 시험 벡터 `conformance/workspace-index.json`.

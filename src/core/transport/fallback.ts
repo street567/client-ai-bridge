@@ -16,6 +16,8 @@ export class FallbackTransport implements CloudTransport {
   ) {}
   get kind() { return this.primary.kind }
 
+  /** 바깥(RoutedTransport.list)에서 같은 "한 번만" 알림을 쓰도록 */
+  noteFallback(op: string, err: unknown) { this.note(op, err) }
   private note(op: string, err: unknown) {
     if (this.warned) return
     this.warned = true

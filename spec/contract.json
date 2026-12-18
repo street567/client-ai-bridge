@@ -1,5 +1,5 @@
 {
-  "version": "1.25.0",
+  "version": "1.26.0",
   "minReaderMajor": 1,
   "files": {
     "project": "schemas/project.schema.json",
@@ -32,6 +32,7 @@
     "otio": "schemas/otio.schema.json",
     "projectAi": "schemas/project-ai.schema.json",
     "pruned": "schemas/pruned.schema.json",
-    "pruneSince": "schemas/prune-since.schema.json"
+    "pruneSince": "schemas/prune-since.schema.json",
+    "workspaceIndex": "schemas/workspace-index.schema.json"
   }
 }

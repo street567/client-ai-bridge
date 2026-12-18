@@ -2,10 +2,10 @@
 // lite 워크스페이스의 요청은 맥이 가져가지 않는다 — 대기·채널 알림·재알림·자동 처리·미처리 집계에서 모두 뺀다(옛 앱이 써도).
 // 맥은 aiMode 를 바꾸지 않는다(사람이 앱에서 정함). 판단 시점은 맥이 읽는 때.
 import { existsSync } from './nfs.ts'
-import { readdir, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isPlaceholder } from './fsutil.ts'
-import { atomicWriteReplace, readJson, writeJsonNew } from './transport/jsonio.ts'
+import { atomicWriteReplace, listNames, readJson, writeJsonNew } from './transport/jsonio.ts'
 import { resolveProject, ValidationError } from './paths.ts'
 import { assertWorkspaceWritable } from './contract.ts'
 import { logProjectActivity } from './activity.ts'
@@ -102,7 +102,7 @@ export async function readProjectAiFile(projectDirPath: string): Promise<'mac' |
 }
 
 async function jsonFiles(dir: string): Promise<string[]> {
-  try { return (await readdir(dir)).filter(n => n.endsWith('.json') && !n.startsWith('.')).map(n => join(dir, n)) } catch { return [] }
+  try { return (await listNames(dir)).filter(n => n.endsWith('.json') && !n.startsWith('.')).map(n => join(dir, n)) } catch { return [] }
 }
 
 /** 프로젝트 기록 (버전 meta·답글·편집 묶음·스냅샷의 작성자). 맥 기록을 찾으면 거기서 멈춘다 */
@@ -124,7 +124,7 @@ export async function readAiHistory(projectDirPath: string): Promise<AiHistory> 
   for (const sub of ['ops', 'snapshots']) for (const f of await jsonFiles(join(projectDirPath, 'edit', sub))) { const e = await readJson(f); if (e) edits.push({ author: e.author, via: e.via }) }
   return { versions, replies, edits }
 }
-async function readdirSafe(dir: string): Promise<string[]> { try { return await readdir(dir) } catch { return [] } }
+async function readdirSafe(dir: string): Promise<string[]> { try { return await listNames(dir) } catch { return [] } }
 
 /** 프로젝트 처리 주체 (§25.2). ref = "<워크스페이스>/<프로젝트>" 또는 유일한 프로젝트 이름 */
 export async function projectAiMode(ref: string): Promise<ResolvedAiMode> {
