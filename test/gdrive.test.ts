@@ -159,19 +159,29 @@ describe('RoutedTransport 폴백', () => {
     expect(existsSync(join(ws.path, 'p/comments/b.json'))).toBe(true)
     expect(fb.length).toBe(1)
   })
-  test('나열은 API 와 폴더의 합집합, API 가 죽으면 폴더만', async () => {
+  test('읽기·나열은 로컬 폴더가 먼저 — 변경 감시가 알린 파일만 폴더에 오기 전까지 API 로 (요청 0건)', async () => {
     const { ws, r } = mk()
     drive.put(['ws', 'p', 'comments', 'remote.json'], commentJson('remote'))
     mkdirSync(join(ws.path, 'p/comments'), { recursive: true }); writeFileSync(join(ws.path, 'p/comments/local.json'), commentJson('local'))
-    expect((await r.list(ws, 'p/comments')).sort()).toEqual(['local.json', 'remote.json'])
-    drive.fail = () => 'network'
+    drive.calls.length = 0
     expect(await r.list(ws, 'p/comments')).toEqual(['local.json'])
+    expect(await r.read(ws, 'p/comments/remote.json')).toBeNull()
+    expect(await r.exists(ws, 'p/comments/remote.json')).toBe(false)
+    expect(drive.calls.length).toBe(0) // 읽기는 드라이브를 부르지 않는다
+    expect(dec(await r.fetchChanged(ws, 'p/comments/remote.json'))).toContain('remote')
+    expect((await r.list(ws, 'p/comments')).sort()).toEqual(['local.json', 'remote.json'])
+    expect(await r.exists(ws, 'p/comments/remote.json')).toBe(true)
+    expect(dec(await r.readStrict(ws, 'p/comments/remote.json'))).toContain('remote')
+    expect((await r.list(ws, 'p')).includes('comments')).toBe(true)
+    drive.fail = () => 'network'
+    expect(await r.list(ws, 'p/comments')).toContain('local.json')
   })
-  test('readStrict: API 오류인데 폴더에도 없으면 오류를 그대로 던진다 (없음으로 삼키지 않음)', async () => {
+  test('hot 파일을 API 로 읽다 실패해도(속도 제한·오류) 던지지 않고 폴더 결과(없음)로 계속한다', async () => {
     const { ws, r } = mk()
     drive.put(['ws', 'p', 'comments', 'a.json'], commentJson('a'))
+    await r.fetchChanged(ws, 'p/comments/a.json')
     drive.fail = x => (x === 'GET /files/:id' ? 503 : null)
-    await expect(r.readStrict(ws, 'p/comments/a.json')).rejects.toBeInstanceOf(CloudReadError)
+    expect(await r.readStrict(ws, 'p/comments/a.json')).toBeNull()
     mkdirSync(join(ws.path, 'p/comments'), { recursive: true }); writeFileSync(join(ws.path, 'p/comments/a.json'), commentJson('a'))
     expect(dec(await r.readStrict(ws, 'p/comments/a.json'))).toContain('"a"')
   })
@@ -195,6 +205,7 @@ describe('전체 흐름 (store → transportFor → 가짜 드라이브)', () =>
     const rid = uid()
     drive.put(['ws', 'demo', 'requests', `${rid}.json`], JSON.stringify({ schema: 1, id: rid, type: 'apply_feedback', version: 1, commentIds: null, agent: '', message: 'm', created: iso() }))
     expect(existsSync(join(root, 'demo/requests', `${rid}.json`))).toBe(false)
+    await (transportFor({ name: 'x', path: root }) as RoutedTransport).fetchChanged({ name: 'x', path: root }, `demo/requests/${rid}.json`) // 변경 감시가 알림
     expect((await listRequests('demo')).map(r => r.id)).toEqual([rid])
     expect((await pendingRequests(undefined, null, () => {})).map(r => r.id)).toEqual([rid])
     await addProgress('demo', rid, 'received', 'x', 'claude') // 요청이 로컬에 없어도 "요청 없음" 이 아님
@@ -217,7 +228,7 @@ describe('전체 흐름 (store → transportFor → 가짜 드라이브)', () =>
 describe('인증', () => {
   test('401 이면 토큰을 새로 받아 한 번 다시 보낸다', async () => {
     const { auth } = fakeSession(drive)
-    const api = new DriveApi(auth)
+    const api = new DriveApi(auth, { rps: 1_000_000 })
     await api.meta('root', 'id')
     expect(drive.tokenCalls).toBe(1)
     drive.validToken = 'REVOKED' // 서버가 토큰을 무효화
@@ -324,14 +335,14 @@ describe('변경 감시', () => {
     await loop.run()
     expect(drive.maxInflight).toBe(1)
   })
-  test('429·5xx·네트워크 오류는 30s·60s·120s… 최대 5분으로 늦추고, 성공하면 5초로 돌아온다', async () => {
+  test('5xx·네트워크 오류는 30s·60s·120s… 최대 5분으로 늦추고, 성공하면 5초로 돌아온다', async () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(backoffMs)).toEqual([30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000])
     const ws = wsOf(); drive.mkdirs('ws', 'p')
     const waits: number[] = []
     const { loop, tokens } = mkLoop(ws, { sleep: async ms => { waits.push(ms); if (waits.length >= 6) loop.stop() } })
     tokens.m.set('me@x.com', '0')
     let k = 0
-    drive.fail = r => (r === 'GET /changes' ? (++k === 1 ? 429 : k === 2 ? 503 : k === 3 ? 'network' : null) : null)
+    drive.fail = r => (r === 'GET /changes' ? (++k === 1 ? 500 : k === 2 ? 503 : k === 3 ? 'network' : null) : null)
     await loop.run()
     expect(waits.slice(0, 4)).toEqual([30_000, 60_000, 120_000, 5000])
   })
@@ -368,7 +379,7 @@ describe('변경 감시', () => {
     const notes: string[] = []
     const d = new Daemon({ env: fakeEnv(), notifier: async (t, b) => { notes.push(b) }, runner: async () => ({ code: 0, signal: null, timedOut: false, output: '' }), config: () => ({ ...DEFAULT_CONFIG, autoRun: 'off', renderTimeline: false }), noWatch: true, logger: new Logger(join(root, '..', 'd.log')), appDir: process.cwd() })
     let woke = 0; const origWake = d.wake; d.wake = () => { woke++; origWake() }
-    const loop = new GDriveChangeLoop({ session: f.session, workspaces: () => [ws], tokens: memTokens(), sleep: async () => {}, onChange: async ev => { await transportFor(ev.ws).readStrict(ev.ws, ev.rel); d.wake() } })
+    const loop = new GDriveChangeLoop({ session: f.session, workspaces: () => [ws], tokens: memTokens(), sleep: async () => {}, onChange: async ev => { await (transportFor(ev.ws) as RoutedTransport).fetchChanged(ev.ws, ev.rel); d.wake() } })
     await loop.step(); await d.tick()
     const rid = uid()
     const body = JSON.stringify({ schema: 1, id: rid, type: 'apply_feedback', version: 1, commentIds: null, agent: '', message: 'm', created: iso() })

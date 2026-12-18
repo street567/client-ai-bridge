@@ -5,7 +5,7 @@ import {
   listComments, listWorkspaceProjects, readWorkspaceContract, formatContract, CONTRACT_STAMP, type Compat, type WorkspaceContract, pendingRequests, projectAiMode, readConfigRoots, reindexRootsFor, scanRoot, indexPath, readJson, indexRoot,
   workspaces, type PendingRequest, type Workspace, currentLock, scriptFileOf, generateVoices, createTtsEngine, type TtsEngine, type VoiceResult,
   listRequests, drainUnknownRequestTypes, settleProposals, touchAgentInfo, writeComputerStatus, resolveProject, type Problem,
-  handleRenderRequest, writeRendererCaps, currentSession, transportFor, WorkspaceIndexer, IndexScheduler, type ComputerStatus,
+  handleRenderRequest, writeRendererCaps, currentSession, transportFor, RoutedTransport, WorkspaceIndexer, IndexScheduler, type ComputerStatus,
 } from '../core/index.ts'
 import { checkGlobal, checkWorkspace, LoginMemo, preflight, realEnvDeps, type EnvDeps } from './envcheck.ts'
 import { AUTO_TYPES, runJob, type AutoRun } from './autorun.ts'
@@ -167,6 +167,13 @@ export class Daemon {
     await this.indexer.write(w, st)
   }, (msg, data) => this.log.log('warn', msg, data as Record<string, unknown>))
 
+  /** 이번 tick(직전 tick 이후)에 드라이브 API 로 보낸 요청 수를 기록 (속도 제한·쿼터 점검용) */
+  private logDriveRequests() {
+    const s = currentSession(); if (!s) return
+    const c = s.api.takeCounts()
+    if (c.sent || c.limited) this.log.log(c.limited ? 'warn' : 'info', '드라이브 요청 수 (tick)', { sent: c.sent, limited: c.limited })
+  }
+
   private changeLoop: GDriveChangeLoop | null = null
   private changeRun: Promise<void> | null = null
   /** 구글 드라이브 REST 로그인이 있으면 변경 감시를 시작 (폴더 감시는 그대로 보조) */
@@ -179,7 +186,8 @@ export class Daemon {
       log: (level, msg, data) => this.log.log(level, msg, data),
       // 빠른 읽기: API 로 그 파일을 읽어 확인한 뒤 같은 tick 파이프라인(요청 감지·알림·자동 처리)을 깨운다. 중복 방지는 tick 의 seen/큐/프로젝트 잠금이 맡는다
       onChange: async ev => {
-        await transportFor(ev.ws).readStrict(ev.ws, ev.rel)
+        const t = transportFor(ev.ws)
+        if (t instanceof RoutedTransport) await t.fetchChanged(ev.ws, ev.rel); else await t.readStrict(ev.ws, ev.rel)
         this.indexSched.mark(ev.ws)
         this.log.log('info', '드라이브 변경 감지', { ws: ev.ws.name, kind: ev.kind })
         this.wake()
@@ -298,6 +306,7 @@ export class Daemon {
     // 대본 AI 음성 (SPEC §14): script.json 이 바뀐 프로젝트만. 합성은 느리므로 백그라운드로 돌리고 tick 은 막지 않는다
     if (!this.scriptBusy) this.scriptBusy = this.scriptPass(now).catch(e => this.log.log('warn', '대본 음성 점검 실패', { err: String(e) })).finally(() => { this.scriptBusy = null })
 
+    this.logDriveRequests()
     this.firstTick = false
     this.interval = nextInterval(this.interval, changed, cfg.pollMs, cfg.maxPollMs)
     this.writeState(cfg, wsState, pending, ok, changed, now)

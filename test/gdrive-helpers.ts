@@ -18,6 +18,8 @@ export class FakeDrive {
   inflight = 0
   maxInflight = 0
   delayMs = 0
+  /** 403/429 응답에 붙일 Retry-After 초 */
+  retryAfter: number | null = null
   /** route(예: 'GET changes')에 대해 상태코드(숫자)나 'network' 를 돌려주면 실패시킨다 */
   fail: (route: string) => number | 'network' | null = () => null
   constructor() { this.files.set('root-id', { id: 'root-id', name: 'My Drive', parents: [], mimeType: FOLDER, trashed: false }) }
@@ -76,7 +78,11 @@ export class FakeDrive {
       const f0 = this.fail(route)
       if (f0 === 'network') throw new TypeError('fetch failed')
       if (headers.get('authorization') !== `Bearer ${this.validToken}`) return this.json({ error: 'unauth' }, 401)
-      if (f0) return this.json({ error: 'x' }, f0)
+      if (f0) {
+        const r = this.json(f0 === 403 ? { error: { code: 403, message: 'Quota exceeded', errors: [{ domain: 'usageLimits', reason: 'rateLimitExceeded' }] } } : { error: 'x' }, f0)
+        if (this.retryAfter !== null && (f0 === 403 || f0 === 429)) r.headers.set('retry-after', String(this.retryAfter))
+        return r
+      }
       const q = u.searchParams
       if (path === '/changes/startPageToken') return this.json({ startPageToken: String(this.changeLog.length) })
       if (path === '/changes') {
@@ -127,10 +133,10 @@ export class MemKeychain implements Keychain {
   async remove(a: string) { this.m.delete(a) }
 }
 
-export function fakeSession(drive: FakeDrive, over: { xattr?: (p: string) => Promise<string | null>; parts?: string[]; account?: string } = {}) {
+export function fakeSession(drive: FakeDrive, over: { xattr?: (p: string) => Promise<string | null>; parts?: string[]; account?: string; apiOpts?: import('../src/core/gdrive/api.ts').DriveApiOpts } = {}) {
   const kc = new MemKeychain(); kc.m.set(over.account ?? 'me@x.com', 'RT')
   const auth = new DriveAuth({ account: over.account ?? 'me@x.com', client: { client_id: 'cid', client_secret: 'sec' }, keychain: kc, fetch: drive.fetch })
-  const api = new DriveApi(auth)
+  const api = new DriveApi(auth, { rps: 1_000_000, ...over.apiOpts })
   const session = makeSession({ account: over.account ?? 'me@x.com', api, locatorDeps: { xattr: over.xattr ?? (async () => null), partsOf: () => over.parts ?? ['My Drive', 'ws'] }, matches: () => true })
   return { session, api, auth, kc }
 }

@@ -144,29 +144,63 @@ export class GDriveApiTransport implements CloudTransport {
 }
 
 /**
- * 워크스페이스 하나의 전송: API 로 다룰 수 있는 계약 파일은 (API → 폴더) 로, 나머지는 폴더로.
- * 나열은 API 와 폴더의 합집합 — 폴더로 쓴 것(API 가 실패했을 때)이 아직 드라이브에 올라가기 전에도 보인다.
+ * 워크스페이스 하나의 전송 (0.21.1): **읽기·나열·존재 확인은 로컬 폴더가 먼저** — 드라이브 API 로 매번 읽으면 요청 한도(쿼터)를 넘는다.
+ * API 는 (1) 계약 파일 쓰기(API → 실패 시 폴더), (2) 변경 감시(changes)가 "방금 바뀌었다"고 알려 준 파일(hot, 폴더에 아직 안 내려온 동안만) 읽기에만 쓴다.
+ * hot 파일은 폴더에 나타나면 더 API 로 읽지 않는다. API 가 속도 제한이면 폴더만으로 계속한다(틱이 실패하지 않음).
  */
 export class RoutedTransport implements CloudTransport {
   private fb: FallbackTransport
-  constructor(private api: CloudTransport, private folder: CloudTransport = new FolderTransport(), onFallback?: (op: string, err: unknown) => void) {
+  private hot = new Map<string, number>() // 워크스페이스 상대 경로 → 만료 시각
+  constructor(private api: CloudTransport, private folder: CloudTransport = new FolderTransport(), onFallback?: (op: string, err: unknown) => void, private hotMs = 10 * 60_000, private now: () => number = Date.now) {
     this.fb = new FallbackTransport(api, folder, onFallback)
   }
   get kind() { return this.api.kind }
   private pick(rel: string): CloudTransport { return apiFileEligible(rel) ? this.fb : this.folder }
-  writeNew(ws: Workspace, rel: string, data: string | Uint8Array) { return this.pick(rel).writeNew(ws, rel, data) }
-  writeReplace(ws: Workspace, rel: string, data: string | Uint8Array) { return this.pick(rel).writeReplace(ws, rel, data) }
-  writeInPlace(ws: Workspace, rel: string, data: string | Uint8Array, opts?: { skipUnchanged?: boolean }) { return this.pick(rel).writeInPlace(ws, rel, data, opts) }
-  read(ws: Workspace, rel: string) { return this.pick(rel).read(ws, rel) }
-  readStrict(ws: Workspace, rel: string) { return this.pick(rel).readStrict(ws, rel) }
-  exists(ws: Workspace, rel: string) { return this.pick(rel).exists(ws, rel) }
+
+  private isHot(rel: string): boolean {
+    const t = this.hot.get(rel)
+    if (t === undefined) return false
+    if (t < this.now()) { this.hot.delete(rel); return false }
+    return true
+  }
+  /** 변경 감시가 알려 준 파일: 폴더에 오기 전까지 API 로 읽는다. 읽은 내용(없으면 null)을 돌려준다 */
+  async fetchChanged(ws: Workspace, rel: string): Promise<Uint8Array | null> {
+    if (this.hot.size > 2000) for (const [k, t] of this.hot) if (t < this.now()) this.hot.delete(k)
+    this.hot.set(rel, this.now() + this.hotMs)
+    return this.api.readStrict(ws, rel)
+  }
+
+  /** 드라이브 API 로 쓴 파일은 로컬 폴더에 늦게 오므로, 폴더에 올 때까지는 우리가 쓴 것을 API 로 읽을 수 있게 hot 으로 표시 */
+  private async wrote<T>(rel: string, p: Promise<T>): Promise<T> {
+    const r = await p
+    if (apiFileEligible(rel)) this.hot.set(rel, this.now() + this.hotMs)
+    return r
+  }
+  writeNew(ws: Workspace, rel: string, data: string | Uint8Array) { return this.wrote(rel, this.pick(rel).writeNew(ws, rel, data)) }
+  writeReplace(ws: Workspace, rel: string, data: string | Uint8Array) { return this.wrote(rel, this.pick(rel).writeReplace(ws, rel, data)) }
+  writeInPlace(ws: Workspace, rel: string, data: string | Uint8Array, opts?: { skipUnchanged?: boolean }) { return this.wrote(rel, this.pick(rel).writeInPlace(ws, rel, data, opts)) }
+
+  private async readLocalFirst(ws: Workspace, rel: string, strict: boolean): Promise<Uint8Array | null> {
+    const local = await (strict ? this.folder.readStrict(ws, rel) : this.folder.read(ws, rel))
+    if (local !== null || !this.isHot(rel)) return local
+    try { return await (strict ? this.api.readStrict(ws, rel) : this.api.read(ws, rel)) } catch (e) { this.fb.noteFallback('read', e); return null }
+  }
+  read(ws: Workspace, rel: string) { return this.readLocalFirst(ws, rel, false) }
+  readStrict(ws: Workspace, rel: string) { return this.readLocalFirst(ws, rel, true) }
+  async exists(ws: Workspace, rel: string) {
+    if (await this.folder.exists(ws, rel)) return true
+    return this.isHot(rel)
+  }
   async list(ws: Workspace, relDir: string, opts?: ListOptions): Promise<string[]> {
-    if (!apiDirEligible(relDir)) return this.folder.list(ws, relDir, opts)
-    let remote: string[] | null = null
-    try { remote = await this.api.list(ws, relDir, opts) } catch (e) { this.fb.noteFallback('list', e) }
-    if (remote === null) return this.folder.list(ws, relDir, opts) // API 가 안 되면 폴더만 (폴더 오류는 그대로 던짐)
-    let local: string[] = []
-    try { local = await this.folder.list(ws, relDir, opts) } catch { /* API 가 권위: 폴더를 못 읽어도 API 결과를 쓴다 */ }
-    return [...new Set([...remote, ...local])]
+    const local = await this.folder.list(ws, relDir, opts)
+    if (!apiDirEligible(relDir) || this.hot.size === 0) return local
+    const prefix = relDir === '.' || relDir === '' ? '' : relDir.replace(/\/+$/, '') + '/'
+    const names = new Set(local)
+    for (const rel of this.hot.keys()) {
+      if (!rel.startsWith(prefix) || !this.isHot(rel)) continue
+      const first = rel.slice(prefix.length).split('/')[0]
+      if (first && !first.startsWith('.')) names.add(first)
+    }
+    return [...names]
   }
 }

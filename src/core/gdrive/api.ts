@@ -14,6 +14,32 @@ export class DriveHttpError extends Error {
   }
 }
 
+/** 속도 제한(쿼터) 때문에 보내지 않았거나 거절당함. status 는 429 (재시도 시각 = retryAtMs). 호출한 쪽은 폴더 전송으로 넘어가면 된다 */
+export class DriveRateLimitError extends DriveHttpError {
+  constructor(what: string, readonly retryAtMs: number) {
+    super(429, what + ' — 속도 제한')
+    this.name = 'DriveRateLimitError'
+  }
+}
+
+/** 이 응답이 쿼터·속도 제한인가 (403 은 이유가 rate/quota 일 때만 — 권한 오류와 구별) */
+export function isRateLimitBody(status: number, body: string): boolean {
+  if (status === 429) return true
+  if (status !== 403) return false
+  return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded|RESOURCE_EXHAUSTED/.test(body)
+}
+
+export interface DriveApiOpts {
+  timeoutMs?: number
+  /** 초당 요청 상한 (토큰 버킷, 기본 5) */
+  rps?: number
+  /** 속도 제한 뒤 첫 대기(ms, 기본 2000)·상한(기본 5분) */
+  backoffFirstMs?: number
+  backoffMaxMs?: number
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+}
+
 export interface DriveFile { id: string; name?: string; mimeType?: string; trashed?: boolean; md5Checksum?: string; parents?: string[]; modifiedTime?: string }
 export interface DriveChange { fileId: string; removed?: boolean; file?: DriveFile }
 export interface ChangesPage { nextPageToken?: string; newStartPageToken?: string; changes: DriveChange[] }
@@ -25,12 +51,60 @@ export const md5Of = (b: Uint8Array | string) => createHash('md5').update(typeof
 export interface Requester { fetch(url: string, init?: RequestInit): Promise<Response> }
 
 export class DriveApi {
-  constructor(private auth: Pick<DriveAuth, 'fetch'> | Requester, private timeoutMs = 30_000) {}
+  private timeoutMs: number
+  private rps: number
+  private backoffFirst: number
+  private backoffMax: number
+  private now: () => number
+  private sleep: (ms: number) => Promise<void>
+  private tokens: number
+  private refilled: number
+  private blockedUntil = 0
+  private failures = 0
+  private sent = 0
+  private limited = 0
+  constructor(private auth: Pick<DriveAuth, 'fetch'> | Requester, o: number | DriveApiOpts = {}) {
+    const opts = typeof o === 'number' ? { timeoutMs: o } : o
+    this.timeoutMs = opts.timeoutMs ?? 30_000
+    this.rps = opts.rps ?? 5
+    this.backoffFirst = opts.backoffFirstMs ?? 2000
+    this.backoffMax = opts.backoffMaxMs ?? 300_000
+    this.now = opts.now ?? Date.now
+    this.sleep = opts.sleep ?? (ms => new Promise(r => setTimeout(r, ms)))
+    this.tokens = this.rps; this.refilled = this.now()
+  }
+
+  /** 마지막 호출 이후 실제로 보낸 요청 수와 속도 제한으로 막힌(보내지 않은·거절당한) 수. 읽으면 0 으로 돌아간다 */
+  takeCounts(): { sent: number; limited: number } { const c = { sent: this.sent, limited: this.limited }; this.sent = 0; this.limited = 0; return c }
+  /** 속도 제한으로 쉬는 중이면 다시 보낼 수 있는 시각(ms), 아니면 0 */
+  get blockedUntilMs() { return this.blockedUntil > this.now() ? this.blockedUntil : 0 }
+
+  /** 토큰 버킷: 초당 rps 건을 넘지 않게 필요하면 기다린다 */
+  private async take(): Promise<void> {
+    for (;;) {
+      const t = this.now()
+      this.tokens = Math.min(this.rps, this.tokens + ((t - this.refilled) / 1000) * this.rps); this.refilled = t
+      if (this.tokens >= 1) { this.tokens -= 1; return }
+      await this.sleep(Math.ceil(((1 - this.tokens) / this.rps) * 1000))
+    }
+  }
 
   private async req(method: string, url: string, what: string, init: RequestInit = {}): Promise<Response> {
+    if (this.blockedUntil > this.now()) { this.limited++; throw new DriveRateLimitError(what, this.blockedUntil) } // 쉬는 중 — 보내지 않는다
+    await this.take()
+    this.sent++
     const r = await this.auth.fetch(url, { ...init, method, signal: init.signal ?? AbortSignal.timeout(this.timeoutMs) })
-    if (!r.ok) { try { await r.arrayBuffer() } catch {} throw new DriveHttpError(r.status, what) }
-    return r
+    if (r.ok) { this.failures = 0; return r }
+    let body = ''
+    try { body = await r.text() } catch {}
+    if (isRateLimitBody(r.status, body)) {
+      this.failures++; this.limited++
+      const ra = Number(r.headers?.get?.('retry-after'))
+      const wait = Math.max(Number.isFinite(ra) && ra > 0 ? ra * 1000 : 0, Math.min(this.backoffMax, this.backoffFirst * 2 ** (this.failures - 1)))
+      this.blockedUntil = this.now() + wait
+      throw new DriveRateLimitError(what, this.blockedUntil)
+    }
+    throw new DriveHttpError(r.status, what)
   }
 
   async meta(id: string, fields = 'id,name,mimeType,trashed,md5Checksum,parents'): Promise<DriveFile> {
