@@ -1,0 +1,603 @@
+{
+ "description": "SPEC §30 (1.28) 삭제 가능 판정 + 현재 상태 + §15 확인됨. canDelete 입력: comment{id,version,author}, replies[{author,status?,kind?,review?,created}], locked, requests[{type,version,commentIds(null=암묵 전부),state(pending|received|working|done|failed — pending=이벤트 없음)}]. expected: canDelete(boolean). status 사례: replies → status(현재 상태)·approved(§15 확인됨).",
+ "canDelete": [
+  {
+   "name": "답글 없는 내 코멘트",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [],
+   "expected": true
+  },
+  {
+   "name": "사람 답글·확인만 있음",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "kind": "regions"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "kind": "review",
+     "review": "pending"
+    }
+   ],
+   "locked": false,
+   "requests": [],
+   "expected": true
+  },
+  {
+   "name": "AI 답글 있음(질문)",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "question"
+    }
+   ],
+   "locked": false,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "AI 답글이 상태 없이도 막음",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [
+    {
+     "author": "codex",
+     "created": "2026-12-20T00:00:01.000Z"
+    }
+   ],
+   "locked": false,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "이미 done",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    }
+   ],
+   "locked": false,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "잠긴 프로젝트",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": true,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "내 코멘트가 아님(채널 대신 남긴 것 포함 AI 작성)",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "claude"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "이미 삭제됨",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "deleted"
+    }
+   ],
+   "locked": false,
+   "requests": [],
+   "expected": false
+  },
+  {
+   "name": "명시 commentIds 요청 working",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": [
+      "c1",
+      "c2"
+     ],
+     "state": "working"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "명시 commentIds 요청 대기(이벤트 없음)",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": [
+      "c1"
+     ],
+     "state": "pending"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "명시 commentIds 요청 received",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "answer",
+     "version": 2,
+     "commentIds": [
+      "c1"
+     ],
+     "state": "received"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "다른 코멘트만 가리키는 요청",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": [
+      "c9"
+     ],
+     "state": "working"
+    }
+   ],
+   "expected": true
+  },
+  {
+   "name": "끝난 요청(done)은 막지 않음",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": [
+      "c1"
+     ],
+     "state": "done"
+    }
+   ],
+   "expected": true
+  },
+  {
+   "name": "실패한 요청은 막지 않음",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": null,
+     "state": "failed"
+    }
+   ],
+   "expected": true
+  },
+  {
+   "name": "암묵 전부 요청, 같은 버전",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": null,
+     "state": "working"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "암묵 전부 요청, 다른 버전",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 3,
+     "commentIds": null,
+     "state": "working"
+    }
+   ],
+   "expected": true
+  },
+  {
+   "name": "암묵 전부 요청(빈 배열), 같은 버전",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 2,
+     "commentIds": [],
+     "state": "received"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "영상 전체(version 0) 코멘트는 어느 버전의 암묵 요청에나 걸림",
+   "comment": {
+    "id": "c1",
+    "version": 0,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "apply_feedback",
+     "version": 5,
+     "commentIds": null,
+     "state": "working"
+    }
+   ],
+   "expected": false
+  },
+  {
+   "name": "관련 없는 type(rerender)은 막지 않음",
+   "comment": {
+    "id": "c1",
+    "version": 2,
+    "author": "user"
+   },
+   "replies": [],
+   "locked": false,
+   "requests": [
+    {
+     "type": "rerender",
+     "version": 2,
+     "commentIds": null,
+     "state": "working"
+    }
+   ],
+   "expected": true
+  }
+ ],
+ "status": [
+  {
+   "name": "답글 없음",
+   "replies": [],
+   "expected": {
+    "status": "open",
+    "approved": false
+   }
+  },
+  {
+   "name": "유효한 deleted",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "deleted"
+    }
+   ],
+   "expected": {
+    "status": "deleted",
+    "approved": false
+   }
+  },
+  {
+   "name": "AI 가 쓴 deleted 는 무시",
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "deleted"
+    }
+   ],
+   "expected": {
+    "status": "open",
+    "approved": false
+   }
+  },
+  {
+   "name": "deleted 뒤의 다른 상태는 무시(고정)",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "deleted"
+    },
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:02.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "deleted",
+    "approved": false
+   }
+  },
+  {
+   "name": "AI done, 확인 없음",
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": false
+   }
+  },
+  {
+   "name": "AI done + 사람 확인",
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "kind": "review",
+     "review": "approved"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": true
+   }
+  },
+  {
+   "name": "사람이 직접 done = 확인됨",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": true
+   }
+  },
+  {
+   "name": "사람이 직접 wontfix = 확인됨",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "wontfix"
+    }
+   ],
+   "expected": {
+    "status": "wontfix",
+    "approved": true
+   }
+  },
+  {
+   "name": "사람 done 뒤 확인 취소(pending)",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "kind": "review",
+     "review": "pending"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": false
+   }
+  },
+  {
+   "name": "사람 done, 확인 취소, 다시 확인",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "kind": "review",
+     "review": "pending"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:03.000Z",
+     "kind": "review",
+     "review": "approved"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": true
+   }
+  },
+  {
+   "name": "사람 done 뒤 AI 가 다시 done = 확인 필요",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:02.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": false
+   }
+  },
+  {
+   "name": "사람 done 뒤 다시 열기",
+   "replies": [
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "status": "open"
+    }
+   ],
+   "expected": {
+    "status": "open",
+    "approved": false
+   }
+  },
+  {
+   "name": "사람 done 이전의 확인은 효력 없음이어도 사람 done 이면 확인됨",
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "done"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "kind": "review",
+     "review": "approved"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:03.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": true
+   }
+  },
+  {
+   "name": "질문에 사람이 done",
+   "replies": [
+    {
+     "author": "claude",
+     "created": "2026-12-20T00:00:01.000Z",
+     "status": "question"
+    },
+    {
+     "author": "user",
+     "created": "2026-12-20T00:00:02.000Z",
+     "status": "done"
+    }
+   ],
+   "expected": {
+    "status": "done",
+    "approved": true
+   }
+  }
+ ]
+}

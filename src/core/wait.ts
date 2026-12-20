@@ -1,4 +1,4 @@
-import { currentLock, listRequests, listWorkspaceProjects } from './store.ts'
+import { currentLock, listComments, listRequests, listWorkspaceProjects } from './store.ts'
 import { projectAiMode, type ResolvedAiMode } from './aimode.ts'
 import { resolveProject, workspaces, type Workspace } from './paths.ts'
 import { newerContractMessage, readWorkspaceContract } from './contract.ts'
@@ -46,6 +46,26 @@ function defaultSkipWarn(ws: Workspace, msg: string) {
   process.stderr.write(`clipment: [${ws.name}] ${msg}\n`)
 }
 
+/**
+ * 삭제된(deleted) 코멘트를 요청에서 뺀다 (SPEC §30 MUST). commentIds 에 있으면 그 id 만 제거하고 모두 삭제됐으면 요청 자체를 버린다.
+ * commentIds 가 null·빈 배열(암묵적 "열린 것 전부")이면 그 버전의 코멘트가 전부 삭제된 경우에만 버린다 (열린 목록은 listComments 가 이미 deleted 를 뺌).
+ * apply_feedback·answer 만 해당. 코멘트를 못 읽으면 요청을 그대로 둔다.
+ */
+async function withoutDeleted(ref: string, r: RequestWithState): Promise<RequestWithState | null> {
+  if (r.type !== 'apply_feedback' && r.type !== 'answer') return r
+  try {
+    if (r.commentIds?.length) {
+      const gone = new Set((await listComments(ref, { ids: r.commentIds, status: 'deleted' })).map(c => c.id))
+      if (!gone.size) return r
+      const rest = r.commentIds.filter(id => !gone.has(id))
+      return rest.length ? { ...r, commentIds: rest } : null
+    }
+    const live = await listComments(ref, { version: r.version })
+    if (live.length) return r
+    return (await listComments(ref, { version: r.version, status: 'deleted' })).length ? null : r
+  } catch { return r }
+}
+
 export async function pendingRequests(
   project?: string, agent: string | null = agentName(),
   onSkip: (ws: Workspace, msg: string) => void = defaultSkipWarn,
@@ -72,7 +92,11 @@ export async function pendingRequests(
     // 처리 주체 (SPEC §24·§25 — 프로젝트 ai.json > 워크스페이스 aiMode > 기록): lite 면 맥이 가져가지 않는다(옛 앱이 써도)
     const mode = await projectAiMode(ref)
     if (!mode.macHandlesRequests) continue
-    for (const r of reqs) out.push({ ...r, workspace: ws.name, ref, project: multi && (counts.get(slug) ?? 0) > 1 ? ref : slug, aiMode: { aiMode: mode.aiMode, source: mode.source } })
+    for (const r0 of reqs) {
+      const r = await withoutDeleted(ref, r0)
+      if (!r) continue
+      out.push({ ...r, workspace: ws.name, ref, project: multi && (counts.get(slug) ?? 0) > 1 ? ref : slug, aiMode: { aiMode: mode.aiMode, source: mode.source } })
+    }
   }
   return out.sort((a, b) => (a.created < b.created ? -1 : 1))
 }

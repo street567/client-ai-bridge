@@ -98,7 +98,7 @@ mcp.registerTool('list_versions', {
 }, safe(async ({ project }) => ok(await listVersions(project))))
 
 mcp.registerTool('list_comments', {
-  description: '코멘트 목록 { project, aiMode(처리 주체 §25), comments[] }. status 는 답글에서 파생된 현재 상태(기본 필터 없음). 열린 코멘트만 보려면 status=open. approved=true 는 사람이 결과를 확인함(done/wontfix 이고 확인 답글이 최신), fixedAt=반영 버전 영상에서 바뀐 곳의 시작 초. via=channel 은 사람이 채널에서 한 요청을 대신 남긴 코멘트. ids 를 주면 version 필터 없이 그 id 의 코멘트만(요청 commentIds 에 여러 버전이 섞일 수 있음; 없는 id 는 무시).',
+  description: '코멘트 목록 { project, aiMode(처리 주체 §25), comments[] }. status 는 답글에서 파생된 현재 상태(기본 필터 없음). 열린 코멘트만 보려면 status=open. approved=true 는 사람이 결과를 확인함(done/wontfix 이고 확인 답글이 최신이거나 사람이 직접 done/wontfix 로 표시, §15). 사람이 보내기 전에 삭제한 코멘트(status=deleted, §30)는 status 를 deleted 로 명시해야만 보이고 처리하지 않는다, fixedAt=반영 버전 영상에서 바뀐 곳의 시작 초. via=channel 은 사람이 채널에서 한 요청을 대신 남긴 코멘트. ids 를 주면 version 필터 없이 그 id 의 코멘트만(요청 commentIds 에 여러 버전이 섞일 수 있음; 없는 id 는 무시).',
   inputSchema: { project, version: z.number().int().optional(), status: status.optional(), tag: z.string().optional(), ids: z.array(z.string()).optional().describe('코멘트 id 목록 (주면 version 필터 무시)') },
 }, safe(async ({ project, version, status, tag, ids }) => ok({ project, aiMode: await projectAiModeInfo(project), comments: await listComments(project, { version, status, tag, ids }) })))
 
@@ -129,7 +129,7 @@ mcp.registerTool('get_frame', {
 }))
 
 mcp.registerTool('reply', {
-  description: '코멘트에 답글. status(open|doing|done|question|wontfix)와 fixedIn(반영 버전), fixedAt(fixedIn 과 함께)은 선택. done 답글에는 무엇을 어떻게 바꿨는지(전→후) 1~3문장을 적는다. 사람의 확인(review)은 쓸 수 없다.',
+  description: '코멘트에 답글. status(open|doing|done|question|wontfix; deleted 는 사람 전용이라 쓸 수 없음)와 fixedIn(반영 버전), fixedAt(fixedIn 과 함께)은 선택. done 답글에는 무엇을 어떻게 바꿨는지(전→후) 1~3문장을 적는다. 사람의 확인(review)은 쓸 수 없다.',
   inputSchema: { project, commentId: z.string(), text: z.string().min(1), status: status.optional(), fixedIn: z.number().int().optional(), fixedAt: z.number().min(0).optional().describe('새 버전 영상에서 바뀐 곳의 시작 초 (fixedIn 과 함께만). 영상 전체 변경이거나 모르면 생략'), force },
 }, safe(async ({ project, commentId, text, status, fixedIn, fixedAt, force }) => {
   const warning = force ? await forceWarning(project) : null

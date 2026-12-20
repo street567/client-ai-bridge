@@ -3,6 +3,12 @@
 버전 규칙 (SPEC §10): **MAJOR** 깨지는 변경(옛 리더가 안전하게 읽거나 쓸 수 없음) · **MINOR** 추가만(모르는 필드는 무시) · **PATCH** 문구·예시 정리.
 1.0.0~1.5.0 은 git 이력(`docs/SPEC-mvp.md`)에서 복원했다.
 
+## 1.28.0 — 보내기 전 코멘트 삭제 · 사람이 직접 완료·안 고침
+- §30 reply `status` 에 `deleted` 추가(작성자 `user` 만 유효). 삭제 가능 조건: 잠기지 않음 · 내 코멘트이고 `open` · 사람이 아닌 작성자의 답글 없음 · 진행 중 요청(`apply_feedback`·`answer`, 대기·received·working)이 가리키지 않음(`commentIds` 에 있거나 암묵적 "열린 것 전부"의 버전과 같음/영상 전체). 효과: 닫힌 상태로 고정, 기본 목록·열린 코멘트·요청 처리에서 제외(맥 MUST). 진행 중 요청이 가리키면 앱은 "안 고침"만 보인다.
+- §15 **사람이 직접 쓴 `done`·`wontfix`(상태를 정한 답글의 `author` 가 `user`)는 별도 `review` 없이 확인됨**. 그 뒤의 `pending` 확인 답글은 확인을 푼다. `deleted` 는 확인 필요가 아니다.
+- 스키마 `reply`(`status` enum + `deleted` 면 `author` = `user`), 예시 `fixtures/valid/reply.deleted.json`, 잘못된 예시 `fixtures/invalid/reply.deleted-ai.json`, 시험 벡터 `conformance/comment-delete.json`. MINOR (옛 리더는 `deleted` 를 모르는 상태로 무시).
+- 앱 전용(계약 변경 없음): 이전 버전 코멘트를 "이전 버전" 접힘 묶음으로 보기.
+
 ## 1.27.0 — 맥 직접 연결 (선택, `link.json` + 맥 HTTP 서버)
 - §29 맥 사용자가 켜면(`clipment link on`) 데몬이 `127.0.0.1:<포트>` 에서 HTTP 서버를 열고 터널(Tailscale Funnel)로 `https://` 에 노출한다. 각 워크스페이스에 `.clipment/link.json` `{schema, machine, url, secret, updated}` 를 둔다(끄면 지움, 비밀 교체 `link rotate`). 폰은 `url` 로 `GET /v1/health`·`GET /v1/ws/<ws>/index`(§28 목차 즉시 계산)·`GET /v1/ws/<ws>/file?path=`(목차에 실리는 파일만, 영상·link.json 제외, 5MB 상한)·`POST /v1/ws/<ws>/poke`(맥 즉시 점검)를 `Authorization: Bearer <secret>` 로 부른다. 닿지 않거나 오류면 드라이브 방식으로 폴백. 쓰기·명령 실행 없음.
 - 보안: `link.json` 의 비밀은 폴더에 평문 — 워크스페이스 폴더에 접근할 수 있는 사람은 비밀을 쓸 수 있다(폴더 자체와 같은 신뢰).
