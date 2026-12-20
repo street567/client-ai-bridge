@@ -1,5 +1,12 @@
 # 변경 이력
 
+## 0.23.0 — 보내기 전 코멘트 삭제 · 사람이 직접 완료·안 고침 (계약 1.28, SPEC §30·§15)
+- **`deleted` 상태**: reply `status` 에 `deleted` 추가(사람 `author=user` 만 유효, 다른 작성자가 파일로 쓴 것은 무시). 유효한 `deleted` 답글이 있으면 현재 상태는 항상 `deleted`(고정). `list_comments`·`clipment comments` 기본 결과와 `status=open` 에서 빠지고 `status=deleted` 를 명시해야 보인다.
+- **요청에서 제외**: `wait_for_requests`·채널 알림·데몬 알림은 `apply_feedback`/`answer` 요청의 `commentIds` 에서 삭제된 코멘트를 빼고 모두 삭제됐으면 요청을 내보내지 않는다. 암묵적 "열린 것 전부"는 그 버전 코멘트가 전부 삭제됐을 때만 제외(그 외에는 목록이 deleted 를 뺌).
+- **AI 는 deleted 를 못 씀**: `reply` 도구·`clipment reply` 는 `status=deleted` 를 거부한다. 답글을 쓰기 직전에 현재 상태를 다시 읽어 이미 `deleted` 면 쓰지 않는다(§30 경쟁 상태).
+- **확인됨 (§15)**: 상태를 정한 가장 최근 답글이 사람(`user`)의 `done`·`wontfix` 이고 그 뒤 확인 답글이 없으면 `approved=true`. 뒤에 `pending` 이 오면 풀리고, AI 가 새로 done 을 달면 확인 필요로 돌아간다.
+- 시험 `test/comment-delete.test.ts`(시험 벡터 `conformance/comment-delete.json` status 전부 + 목록·요청·거부·경쟁 상태), `SUPPORTED` 1.28.
+
 ## 0.22.0 — 맥 직접 연결 (계약 1.27, SPEC §29) — 선택 기능, 기본 꺼짐
 - **서버** `src/daemon/linkserver.ts`: 켜져 있으면 데몬이 `127.0.0.1:<포트>`(기본 47820)에서 HTTP 를 받는다. 모든 요청 `Authorization: Bearer <secret>`(상수 시간 비교, 없거나 틀리면 401), IP 당 분당 120건·인증 실패 10회 넘으면 429(터널이 붙이는 `X-Forwarded-For` 의 마지막 값 기준). `GET /v1/health`, `GET /v1/ws/<ws>/index`(§28 목차를 그 순간 계산, 디스크 목차와 같은 내용), `GET /v1/ws/<ws>/file?path=`(목차에 실리는 파일만 — `linkFileAllowed`, 경로 이탈·절대 경로·역슬래시·NUL·심볼릭 링크 밖은 404, `preview.mp4`·`link.json` 제외, 5MB 초과 413), `POST /v1/ws/<ws>/poke`(즉시 점검). 쓰기·명령 실행·영상 없음.
 - **켜고 끄기** `clipment link on [--port N]|off|status|rotate`(`src/linkcli.ts`, `src/core/link.ts`): `on` 은 `tailscale funnel --bg --yes --https=443 <포트>` 로 Funnel 을 켜고 `~/.clipment/link-state.json`(0600)에 상태·비밀(32바이트 base64url)을 저장하고 모든 워크스페이스에 `.clipment/link.json` `{schema,machine,url,secret,updated}` 를 쓴다(끄면 지움, `rotate` 는 비밀 교체). 비밀은 어디에도 출력하지 않고 지문만 보인다. 데몬은 매 tick 상태 파일을 보고 서버를 열고 닫는다. **설치·업데이트가 자동으로 켜지 않는다.**

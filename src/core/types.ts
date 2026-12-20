@@ -1,7 +1,7 @@
 export const TAGS = ['cut', 'subtitle', 'broll_swap', 'broll_remove', 'layout', 'audio', 'other'] as const
 export type Tag = (typeof TAGS)[number]
 
-export const COMMENT_STATUSES = ['open', 'doing', 'done', 'question', 'wontfix'] as const
+export const COMMENT_STATUSES = ['open', 'doing', 'done', 'question', 'wontfix', 'deleted'] as const
 export type CommentStatus = (typeof COMMENT_STATUSES)[number]
 
 export const REQUEST_TYPES = ['apply_feedback', 'answer', 'rerender', 'cancel', 'apply_script', 'write_post', 'render_timeline'] as const
@@ -69,7 +69,7 @@ export interface CommentWithStatus extends Comment {
   fixedIn: number | null
   /** 반환한 fixedIn 과 같은 답글의 fixedAt (fixedIn 버전 영상에서 바뀐 곳의 시작 초). 없으면 null */
   fixedAt: number | null
-  /** 확인됨 (SPEC §15): done|wontfix 이고 사람이 approved 로 확인했으며 그 뒤 새 status 답글이 없음 */
+  /** 확인됨 (SPEC §15): done|wontfix 이고 (사람이 그 뒤 approved 로 확인했거나, 상태를 정한 답글이 사람(user)이고 그 뒤 pending 확인이 없음, 1.28). deleted 는 아님 */
   approved: boolean
   replyCount: number
   /** 현재 영역(답글의 최신 regions, 없으면 코멘트 것). 없으면 [] */

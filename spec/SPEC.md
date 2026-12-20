@@ -1,6 +1,6 @@
 # Clipment 폴더 계약 (아이폰 앱 ↔ 맥 플러그인/CLI)
 
-**계약 버전 1.27.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
+**계약 버전 1.28.0** (`spec/contract.json` 과 같아야 함 · 변경 이력은 `spec/CHANGELOG.md`)
 
 이 폴더(`spec/`)가 계약의 **유일한 원본**이다. 앱 레포가 소유하고 맥 레포는 동기화해 쓴다(`spec/README.md`).
 데이터 폴더가 따르는 계약 버전은 `workspace.json`·`.clipment/index.json` 의 `contract` 필드로 표시한다(§10).
@@ -96,7 +96,7 @@ ClipReview/
   "fixedIn": 2, "created": "..." }
 ```
 - `author`: `user` | `claude` | `codex` | 그 밖의 AI 이름 문자열.
-- `status` (선택): `open` | `doing` | `done` | `question` | `wontfix`. 코멘트의 현재 상태 = `status` 가 있는 답글 중 가장 최근 것, 없으면 `open`.
+- `status` (선택): `open` | `doing` | `done` | `question` | `wontfix` | `deleted`(1.28~, §30). 코멘트의 현재 상태 = `status` 가 있는 답글 중 가장 최근 것, 없으면 `open`. 단 유효한 `deleted` 답글이 하나라도 있으면 현재 상태는 항상 `deleted` 이다(§30).
 - `fixedIn` (선택): 반영된 버전 번호.
 - `fixedAt`·`review` (선택, 1.11~): 새 버전에서의 시점과 사람의 확인 — §15.
 
@@ -308,8 +308,10 @@ versions/vNNN/script.json              # 게시 시점의 대본 스냅샷 (읽�
   ```
   - `review`: `approved` 확인 · `pending` 확인 취소. 모르는 값은 무시한다. `status` 는 함께 쓰지 않는다(코멘트 상태를 바꾸지 않음). `text` 는 옛 앱에서도 읽히게 짧은 문장을 넣는다.
   - `author` 가 `user` 인 것만 유효하다. **AI 는 `review` 를 쓰지 않는다**(자기 결과를 스스로 확인할 수 없다).
-  - **확인됨** = 현재 상태가 `done` 또는 `wontfix` 이고, 가장 최근 유효한 `review` 답글이 `approved` 이며 그것이 `status` 를 가진 가장 최근 답글보다 뒤다. 다시 열리거나 AI 가 새로 `done` 을 달면 확인은 풀린다.
-  - **확인 필요** = 현재 상태가 `question` 이거나, `done`·`wontfix` 인데 확인됨이 아닌 것.
+  - **확인됨** = 현재 상태가 `done` 또는 `wontfix` 이고, 다음 중 하나다. 다시 열리거나 AI 가 새로 `done` 을 달면 확인은 풀린다.
+    - (가) `status` 를 가진 가장 최근 답글보다 **뒤에** 유효한 `review` 답글이 있고 그 가장 최근 것이 `approved`.
+    - (나) (1.28~) `status` 를 가진 가장 최근 답글보다 뒤에 유효한 `review` 답글이 없고, `status` 를 가진 가장 최근 답글(= 현재 상태를 정한 답글)의 `author` 가 `user` — **사람이 직접 `done`·`wontfix` 로 표시한 것은 별도 확인 없이 확인됨**이다. 그 뒤에 `pending` 확인 답글이 오면 확인이 풀린다(상태는 그대로).
+  - **확인 필요** = 현재 상태가 `question` 이거나, `done`·`wontfix` 인데 확인됨이 아닌 것. `deleted` 는 확인 필요가 아니다.
   - 확인 답글은 AI 에게 할 일을 주지 않는다(요청이 아니다).
 - **대신 남긴 코멘트**: 사람이 앱 밖(채널·터미널 대화)에서 한 수정 요청을 AI 가 기록할 때, 코멘트를 `author: "user"`, `via: "channel"` 로 쓴다. 사람이 한 말만, 뜻을 바꾸지 않고 적는다. 특정 시점이 아니면 `version: 0`. 앱은 "채널에서"라고 표시한다. 이후 답글·반영은 보통 코멘트와 같다.
   - `via` (선택, 문자열): `channel` 외의 값·없음은 앱에서 쓴 것으로 본다.
@@ -908,3 +910,27 @@ edit/snapshots/<id>.otio         # 그 스냅샷의 timeline — 불변, 선택
 ### 29.4 호환
 - 새 선택 파일·새 서버 — MINOR. 1.26 이하 리더는 `link.json` 을 모르므로 무시한다(`.clipment` 안의 모르는 `.json`).
 - 스키마 `link`, 예시 `fixtures/link.json`, 잘못된 예시 `fixtures/invalid/link.*`, 시험 벡터 `conformance/link-file.json`(서버가 주는/안 주는 `file?path=` 값).
+
+## 30. 보내기 전 코멘트 삭제 (`status: "deleted"`, 1.28)
+
+사람이 자기 코멘트를 AI 가 건드리기 전에 거둘 수 있게 한다. 파일은 §1 대로 지우지 않는다 — 상태 답글 하나를 더 쓴다.
+
+```json
+{ "schema": 1, "id": "…", "commentId": "…", "author": "user", "authorName": "개미",
+  "text": "코멘트를 삭제했어요", "status": "deleted", "created": "..." }
+```
+
+- **쓸 수 있는 사람**: `author` 가 `user` 인 답글만 유효하다. AI·그 밖의 `author` 가 쓴 `status: "deleted"` 답글은 **무시**한다(없는 것으로 친다).
+- **삭제 가능 조건** (쓰는 쪽 = 앱이 쓰기 전에 확인한다. 하나라도 어긋나면 쓰지 않는다):
+  1. 프로젝트가 잠겨 있지 않다(§8 현재 잠금 상태가 `locked` 가 아님)·읽기 전용이 아니다.
+  2. 코멘트의 `author` 가 `user` 이고, 현재 상태가 `open` 이다(`doing`·`done`·`question`·`wontfix`·`deleted` 가 아님).
+  3. 그 코멘트의 답글 중 `author` 가 `user` 가 아닌 것이 하나도 없다(사람의 영역 수정·확인·질문 답글은 상관없음).
+  4. 진행 중인 요청이 그 코멘트를 가리키지 않는다. **진행 중인 요청** = `type` 이 `apply_feedback` 또는 `answer` 이고 현재 진행 상태(§2 progress, 이벤트가 없으면 대기)가 `received`·`working`·대기(이벤트 없음)인 것(`done`·`failed` 는 끝난 요청). **가리킨다** = `commentIds` 에 그 코멘트 id 가 있거나, `commentIds` 가 null·빈 배열(= 그 버전의 열린 코멘트 전부, §2)이고 코멘트 `version` 이 요청 `version` 과 같거나 0(영상 전체)인 것.
+  - 4 때문에 막히면 앱은 삭제 대신 **"안 고침"(`wontfix`, 사람이 씀 — §15)** 만 보여 준다.
+- **효과**: 현재 상태 = `deleted`. 유효한 `deleted` 답글이 하나라도 있으면 그 뒤의 `status` 답글과 상관없이 `deleted` 로 **고정**된다(되살리기 없음).
+  - `deleted` 는 닫힌 상태다: "열림"이 아니고, 확인 필요(§15)도 아니며, 요청 대상이 아니다.
+  - 기본 목록에서 숨긴다(앱: 코멘트 목록·플레이어·리뷰 탭·개수, 맥: `list_comments` 등 기본 결과). 상태 필터에 `deleted` 를 명시하면 보인다.
+  - **맥은 `deleted` 코멘트를 열린 코멘트에서 제외하고 요청 처리에서 빼야 한다(MUST)**: `commentIds` 에 들어 있어도, `commentIds` 가 null(암묵적 "열린 것 전부")이어도 처리하지 않고 답글도 달지 않는다.
+- **경쟁 상태**: 조건 4는 폰이 아는 요청만 본다. 맥이 이미 코멘트를 읽은 뒤에 `deleted` 가 도착할 수 있으므로, 맥은 그 코멘트에 답글·반영을 쓰기 직전에 현재 상태를 다시 읽어 `deleted` 이면 쓰지 않는다.
+- **호환**: 1.27 이하 리더는 `deleted` 를 모르는 상태로 무시하므로 그 코멘트를 `open` 으로 보여 줄 수 있다(MINOR — 모르는 값은 무시). 1.28 이상 리더만 숨긴다.
+- 시험 벡터 `conformance/comment-delete.json`(삭제 가능 판정·현재 상태·확인됨), 예시 `fixtures/valid/reply.deleted.json`, 잘못된 예시 `fixtures/invalid/reply.deleted-ai.json`.

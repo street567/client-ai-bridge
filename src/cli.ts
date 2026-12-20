@@ -78,7 +78,7 @@ const HELP = `clipment (=cliprev) — Clipment 맥 CLI  (워크스페이스: CLI
   post-targets <project> add <id> [--name N]  대상 추가(끝에). 이미 있으면 그대로
   post-targets <project> reorder <id> <id>…   순서만 바꾸기(사람이 부탁했을 때만; 숨김 포함 현재 id 전부)
   versions <project> [--json]
-  comments <project> [--version N | --ids a,b] [--status open|doing|done|question|wontfix] [--json]
+  comments <project> [--version N | --ids a,b] [--status open|doing|done|question|wontfix|deleted] [--json]   (기본 목록은 deleted 제외)
                                               --ids: 여러 버전의 코멘트를 id 로 (version 필터 무시)
   thread <project> <commentId> [--json]
   reply <project> <commentId> <text> [--status S] [--fixed-in N] [--fixed-at <초|m:ss(.s)>] [--author A] [--author-name 표시이름] [--force]

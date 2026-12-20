@@ -241,7 +241,8 @@ function normalizeReply(commentId: string, id: string, j: any): Reply | null {
     text: str(j.text), created: str(j.created),
   }
   if (str(j.authorName).trim()) r.authorName = str(j.authorName).trim()
-  if (inList(COMMENT_STATUSES, j.status)) r.status = j.status
+  // deleted 는 사람(author=user)이 쓴 것만 유효, 그 밖의 작성자가 쓴 deleted 는 없는 것으로 친다 (SPEC §30)
+  if (inList(COMMENT_STATUSES, j.status) && (j.status !== 'deleted' || r.author === 'user')) r.status = j.status
   if (isVersionNum(j.fixedIn)) r.fixedIn = j.fixedIn
   if (r.fixedIn !== undefined) { const fa = roundFixedAt(j.fixedAt); if (fa !== undefined) r.fixedAt = fa }
   const regions = normalizeRegions(j.regions)
@@ -275,6 +276,8 @@ export function deriveStatus(replies: Reply[]): { status: CommentStatus; fixedIn
   let statusIdx = -1
   let reviewIdx = -1
   let review: 'approved' | 'pending' | null = null
+  let statusByUser = false
+  let deleted = false
   for (let i = 0; i < sorted.length; i++) {
     const r = sorted[i]!
     if (r.status) {
@@ -282,11 +285,17 @@ export function deriveStatus(replies: Reply[]): { status: CommentStatus; fixedIn
       fixedIn = r.fixedIn ?? null
       fixedAt = r.fixedIn !== undefined ? r.fixedAt ?? null : null
       statusIdx = i
+      statusByUser = r.author === 'user'
+      if (r.status === 'deleted') deleted = true
     }
     // 사람의 확인 답글만(normalizeReply 가 author=user·kind=review 일 때만 review 를 남긴다)
     if (r.kind === 'review' && r.review) { review = r.review; reviewIdx = i }
   }
-  const approved = (status === 'done' || status === 'wontfix') && review === 'approved' && reviewIdx > statusIdx
+  // 유효한 deleted 답글이 하나라도 있으면 항상 deleted (고정, SPEC §30). 필드는 그 답글의 것이 아니라 마지막 status 답글 기준을 그대로 둔다
+  if (deleted) return { status: 'deleted', fixedIn: null, fixedAt: null, approved: false }
+  // 확인됨 (SPEC §15): (가) 뒤에 확인 답글이 있고 최근 것이 approved, (나) 뒤에 확인 답글이 없고 상태를 정한 답글이 사람(1.28)
+  const approved = (status === 'done' || status === 'wontfix') &&
+    (reviewIdx > statusIdx ? review === 'approved' : statusByUser)
   return { status, fixedIn, fixedAt, approved }
 }
 
@@ -311,7 +320,7 @@ export async function listComments(slug: string, filter: CommentFilter = {}): Pr
     if (filter.tag && c.tag !== filter.tag) continue
     const replies = await listReplies(slug, c.id)
     const d = deriveStatus(replies)
-    if (filter.status && d.status !== filter.status) continue
+    if (filter.status ? d.status !== filter.status : d.status === 'deleted') continue // deleted 는 status 를 명시해야 보임 (SPEC §30)
     out.push({ ...c, ...d, replyCount: replies.length, currentRegions: currentRegionViews(c, replies) })
   }
   return out.sort(byCreated)
@@ -339,6 +348,9 @@ export async function addReply(slug: string, commentId: string, input: ReplyInpu
   if (!(await getComment(slug, commentId))) throw new ValidationError(`코멘트 없음: ${commentId}`)
   if (!input.text || !input.text.trim()) throw new ValidationError('답글 내용이 비어 있습니다')
   assertAuthor(input.author)
+  if (input.status === 'deleted') throw new ValidationError('status=deleted 는 사람이 앱에서만 씁니다 (SPEC §30) — AI 는 쓸 수 없습니다')
+  // 경쟁 상태(SPEC §30): 읽은 뒤 사람이 삭제했을 수 있으니 쓰기 직전에 현재 상태를 다시 읽는다
+  if (deriveStatus(await listReplies(slug, commentId)).status === 'deleted') throw new ValidationError(`삭제된 코멘트입니다: ${commentId} — 답글을 쓰지 않습니다`)
   if (input.status !== undefined && !inList(COMMENT_STATUSES, input.status))
     throw new ValidationError(`잘못된 status: ${input.status} (${COMMENT_STATUSES.join('|')})`)
   if (input.fixedIn !== undefined) assertVersionNum(input.fixedIn)
